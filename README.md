@@ -1,4 +1,4 @@
-﻿# BoseControl Android (`v0.1.0`)
+﻿# BoseControl Android (`v0.1.1`)
 
 **Bose QuietComfort Ultra Headphones (2nd Gen, QC Ultra 2 HP / `wolverine`, PID `0x4082`)**를 공식 보스 앱·계정·클라우드 없이 로컬 블루투스(BMAP)로 직접 제어하는 개인용 안드로이드 컨트롤러 앱입니다.
 
@@ -23,7 +23,7 @@
   - **Quick Settings Tile:** 1탭 즐겨찾기 프리셋 순환 (버스 ↔ 집중 ↔ 투명)
 - **반응형 Material 3 UI (다크/라이트):** 갤럭시 Z 폴드8(커버 단일 컬럼 / 펼침 2패널) 및 갤럭시 탭 S9 울트라 대응
 - **1탭 진단 로거 (v0.1):** 연결 트레이스 + `[0.5]`~`[31.10]` 전체 BMAP 블록 원문 HEX 프로브 + MAC/시리얼 자동 마스킹 + 복사/공유
-- **앱 내 1탭 업데이트 확인:** GitHub Releases 최신 버전 확인 → APK 다운로드 → 패키지 설치 인텐트 실행
+- **상단 AppBar 1탭 업데이트 버튼 & 자동 체크 배지:** 앱 시작 시 조용히 GitHub Releases 최신 버전을 확인하고 새 버전이 있으면 상단 바에 `NEW vX.Y.Z` 강조 배지 표시, 어느 탭에서나 1탭으로 릴리즈 노트 확인·SHA-256 무결성 검증·APK 다운로드 및 설치 인텐트 실행
 
 ## 빌드 방법
 

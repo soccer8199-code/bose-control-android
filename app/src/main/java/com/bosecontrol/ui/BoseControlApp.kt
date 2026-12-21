@@ -35,13 +35,15 @@ import com.bosecontrol.bmap.preset.SituationPreset
 import com.bosecontrol.bmap.protocol.EqSettings
 import com.bosecontrol.bmap.protocol.SpatialMode
 import com.bosecontrol.bmap.transport.LinkPolicy
+import com.bosecontrol.bmap.update.ReleaseMetadata
+import com.bosecontrol.bmap.update.UpdateUiState
 import com.bosecontrol.bmap.widget.AncBarLogic
 import com.bosecontrol.data.BoseControllerRepository
 import com.bosecontrol.data.HeadphoneUiState
+import com.bosecontrol.ui.components.AppUpdateDialog
 import com.bosecontrol.ui.components.EqPresetEditorDialog
 import com.bosecontrol.ui.components.SituationPresetEditorDialog
-import com.bosecontrol.update.ReleaseInfo
-import com.bosecontrol.update.UpdateChecker
+import com.bosecontrol.ui.components.TopBarUpdateButton
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -56,7 +58,11 @@ private enum class CompactTab(val label: String, val icon: ImageVector) {
 fun BoseControlApp(
     repository: BoseControllerRepository,
     hasBluetoothPermission: Boolean,
-    onRequestPermissions: () -> Unit
+    onRequestPermissions: () -> Unit,
+    updateState: UpdateUiState,
+    onCheckUpdate: (silent: Boolean) -> Unit,
+    onDownloadAndInstallUpdate: (ReleaseMetadata) -> Unit,
+    onOpenReleasePage: (String?) -> Unit
 ) {
     val state by repository.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
@@ -68,12 +74,7 @@ fun BoseControlApp(
     var showAddPresetDialog by remember { mutableStateOf(false) }
     var editingEqPreset by remember { mutableStateOf<EqPreset?>(null) }
     var showAddEqDialog by remember { mutableStateOf(false) }
-
-    // Update checker state
-    var checkingUpdate by remember { mutableStateOf(false) }
-    var releaseInfo by remember { mutableStateOf<ReleaseInfo?>(null) }
-    var updateError by remember { mutableStateOf<String?>(null) }
-    var downloadProgress by remember { mutableIntStateOf(-1) }
+    var showUpdateDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(hasBluetoothPermission) {
         if (hasBluetoothPermission) {
@@ -115,11 +116,20 @@ fun BoseControlApp(
                         if (state.isBusy || state.isConnecting) {
                             CircularProgressIndicator(
                                 modifier = Modifier
-                                    .padding(end = 12.dp)
-                                    .size(20.dp),
+                                    .padding(end = 6.dp)
+                                    .size(18.dp),
                                 strokeWidth = 2.dp
                             )
                         }
+                        TopBarUpdateButton(
+                            updateState = updateState,
+                            onClick = {
+                                showUpdateDialog = true
+                                if (!updateState.updateAvailable && !updateState.checking && !updateState.downloading) {
+                                    onCheckUpdate(false)
+                                }
+                            }
+                        )
                         IconButton(
                             onClick = {
                                 scope.launch {
@@ -252,43 +262,10 @@ fun BoseControlApp(
                                 onShare = { text -> shareText(context, text) }
                             )
                             UpdateCheckerCard(
-                                checking = checkingUpdate,
-                                releaseInfo = releaseInfo,
-                                error = updateError,
-                                downloadProgress = downloadProgress,
-                                onCheck = {
-                                    scope.launch {
-                                        checkingUpdate = true
-                                        updateError = null
-                                        val res = UpdateChecker.checkLatestRelease()
-                                        checkingUpdate = false
-                                        res.onSuccess { releaseInfo = it }
-                                            .onFailure { updateError = it.message ?: "확인 실패" }
-                                    }
-                                },
-                                onDownloadAndInstall = { info ->
-                                    val url = info.apkDownloadUrl ?: return@UpdateCheckerCard
-                                    val fileName = info.apkFileName ?: "BoseControl-${info.tagName}.apk"
-                                    if (!UpdateChecker.canInstallPackages(context)) {
-                                        UpdateChecker.openInstallPermissionSettings(context)
-                                        scope.launch {
-                                            snackbarHostState.showSnackbar("설치 권한 허용 후 다시 탭하세요.")
-                                        }
-                                        return@UpdateCheckerCard
-                                    }
-                                    scope.launch {
-                                        downloadProgress = 0
-                                        val dl = UpdateChecker.downloadApk(context, url, fileName) { pct ->
-                                            downloadProgress = pct
-                                        }
-                                        downloadProgress = -1
-                                        dl.onSuccess { file ->
-                                            UpdateChecker.launchApkInstaller(context, file)
-                                        }.onFailure { err ->
-                                            updateError = err.message ?: "다운로드 실패"
-                                        }
-                                    }
-                                }
+                                updateState = updateState,
+                                onCheck = { onCheckUpdate(false) },
+                                onDownloadAndInstall = onDownloadAndInstallUpdate,
+                                onOpenReleasePage = onOpenReleasePage
                             )
                             Spacer(Modifier.height(16.dp))
                         }
@@ -369,43 +346,10 @@ fun BoseControlApp(
                                     onShare = { text -> shareText(context, text) }
                                 )
                                 UpdateCheckerCard(
-                                    checking = checkingUpdate,
-                                    releaseInfo = releaseInfo,
-                                    error = updateError,
-                                    downloadProgress = downloadProgress,
-                                    onCheck = {
-                                        scope.launch {
-                                            checkingUpdate = true
-                                            updateError = null
-                                            val res = UpdateChecker.checkLatestRelease()
-                                            checkingUpdate = false
-                                            res.onSuccess { releaseInfo = it }
-                                                .onFailure { updateError = it.message ?: "확인 실패" }
-                                        }
-                                    },
-                                    onDownloadAndInstall = { info ->
-                                        val url = info.apkDownloadUrl ?: return@UpdateCheckerCard
-                                        val fileName = info.apkFileName ?: "BoseControl-${info.tagName}.apk"
-                                        if (!UpdateChecker.canInstallPackages(context)) {
-                                            UpdateChecker.openInstallPermissionSettings(context)
-                                            scope.launch {
-                                                snackbarHostState.showSnackbar("설치 권한 허용 후 다시 탭하세요.")
-                                            }
-                                            return@UpdateCheckerCard
-                                        }
-                                        scope.launch {
-                                            downloadProgress = 0
-                                            val dl = UpdateChecker.downloadApk(context, url, fileName) { pct ->
-                                                downloadProgress = pct
-                                            }
-                                            downloadProgress = -1
-                                            dl.onSuccess { file ->
-                                                UpdateChecker.launchApkInstaller(context, file)
-                                            }.onFailure { err ->
-                                                updateError = err.message ?: "다운로드 실패"
-                                            }
-                                        }
-                                    }
+                                    updateState = updateState,
+                                    onCheck = { onCheckUpdate(false) },
+                                    onDownloadAndInstall = onDownloadAndInstallUpdate,
+                                    onOpenReleasePage = onOpenReleasePage
                                 )
                             }
                         }
@@ -458,6 +402,16 @@ fun BoseControlApp(
                     editingEqPreset = null
                 }
             }
+        )
+    }
+
+    if (showUpdateDialog) {
+        AppUpdateDialog(
+            updateState = updateState,
+            onDismiss = { showUpdateDialog = false },
+            onRecheck = { onCheckUpdate(false) },
+            onDownloadAndInstall = onDownloadAndInstallUpdate,
+            onOpenReleasePage = onOpenReleasePage
         )
     }
 }
@@ -1311,15 +1265,15 @@ private fun DiagnosticsSection(
 
 @Composable
 private fun UpdateCheckerCard(
-    checking: Boolean,
-    releaseInfo: ReleaseInfo?,
-    error: String?,
-    downloadProgress: Int,
+    updateState: UpdateUiState,
     onCheck: () -> Unit,
-    onDownloadAndInstall: (ReleaseInfo) -> Unit
+    onDownloadAndInstall: (ReleaseMetadata) -> Unit,
+    onOpenReleasePage: (String?) -> Unit
 ) {
+    val releaseInfo = updateState.latestRelease
     Card(
         shape = RoundedCornerShape(18.dp),
+        border = if (updateState.updateAvailable) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -1329,7 +1283,7 @@ private fun UpdateCheckerCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text("앱 업데이트 확인", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     Text(
                         "현재 버전: v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})",
@@ -1337,52 +1291,64 @@ private fun UpdateCheckerCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-                OutlinedButton(onClick = onCheck, enabled = !checking) {
-                    Text(if (checking) "확인 중..." else "업데이트 확인")
+                OutlinedButton(
+                    onClick = onCheck,
+                    enabled = !updateState.checking && !updateState.downloading
+                ) {
+                    Text(if (updateState.checking) "확인 중..." else "업데이트 확인")
                 }
             }
 
-            error?.let {
+            updateState.errorMessage?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
 
-            releaseInfo?.let { info ->
-                if (info.isNewerThanCurrent) {
+            updateState.statusMessage?.let { msg ->
+                Text(
+                    msg,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (updateState.updateAvailable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                )
+            }
+
+            if (updateState.updateAvailable && releaseInfo != null) {
+                Text(
+                    "새 버전 발견: ${releaseInfo.title} (${releaseInfo.tagName})",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                if (releaseInfo.releaseNotes.isNotBlank()) {
                     Text(
-                        "새 버전 발견: ${info.title} (${info.tagName})",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        releaseInfo.releaseNotes.take(400),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (info.releaseNotes.isNotBlank()) {
-                        Text(
-                            info.releaseNotes.take(400),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (downloadProgress in 0..100) {
-                        LinearProgressIndicator(
-                            progress = { downloadProgress / 100f },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Text("다운로드 중... $downloadProgress%", style = MaterialTheme.typography.labelSmall)
-                    } else if (info.apkDownloadUrl != null) {
+                }
+                if (updateState.downloading) {
+                    LinearProgressIndicator(
+                        progress = { updateState.downloadProgress / 100f },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text("다운로드 및 무결성 검증 중... ${updateState.downloadProgress}%", style = MaterialTheme.typography.labelSmall)
+                } else if (releaseInfo.apkDownloadUrl != null) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
-                            onClick = { onDownloadAndInstall(info) },
-                            modifier = Modifier.fillMaxWidth()
+                            onClick = { onDownloadAndInstall(releaseInfo) },
+                            modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("APK 다운로드 및 설치")
                         }
+                        OutlinedButton(onClick = { onOpenReleasePage(releaseInfo.htmlUrl) }) {
+                            Text("릴리즈")
+                        }
                     }
-                } else {
-                    Text(
-                        "최신 버전(${info.tagName})을 사용 중입니다.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
+                }
+            } else if (releaseInfo != null && !updateState.checking) {
+                TextButton(onClick = { onOpenReleasePage(releaseInfo.htmlUrl) }) {
+                    Text("GitHub 릴리즈 페이지 보기 (${releaseInfo.tagName})")
                 }
             }
         }
