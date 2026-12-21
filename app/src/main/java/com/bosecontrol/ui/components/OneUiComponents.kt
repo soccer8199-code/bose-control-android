@@ -20,6 +20,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -203,10 +204,12 @@ fun OneUiAncCapsuleSlider(
         targetValue = targetFraction,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow
+            stiffness = Spring.StiffnessMedium
         ),
         label = "ancFillFraction"
     )
+    // 1:1 zero-lag finger tracking while dragging; crisp spring on tap or preset jump
+    val displayFraction = if (isDragging) targetFraction else animatedFraction
 
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
     val activeFillColor = MaterialTheme.colorScheme.primary
@@ -271,7 +274,7 @@ fun OneUiAncCapsuleSlider(
             val h = size.height
             val w = size.width
             val minPillWidth = h // keep left cap perfectly round even at level 0
-            val fillW = minPillWidth + (w - minPillWidth) * animatedFraction
+            val fillW = minPillWidth + (w - minPillWidth) * displayFraction
 
             // Filled capsule
             drawRoundRect(
@@ -521,71 +524,14 @@ fun OneUiEqCurveVisualizer(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height - 32.dp)
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                val zeroY = EqCurveMath.levelToNormalizedY(0f) * h
-                val topGuideY = EqCurveMath.levelToNormalizedY(10f) * h
-                val bottomGuideY = EqCurveMath.levelToNormalizedY(-10f) * h
-
-                // Subtle top/bottom range lines
-                drawLine(
-                    color = guideColor.copy(alpha = 0.14f),
-                    start = Offset(0f, topGuideY),
-                    end = Offset(w, topGuideY),
-                    strokeWidth = 1.dp.toPx()
-                )
-                drawLine(
-                    color = guideColor.copy(alpha = 0.14f),
-                    start = Offset(0f, bottomGuideY),
-                    end = Offset(w, bottomGuideY),
-                    strokeWidth = 1.dp.toPx()
-                )
-
-                // Dashed 0 dB center guide line
-                drawLine(
-                    color = guideColor,
-                    start = Offset(0f, zeroY),
-                    end = Offset(w, zeroY),
-                    strokeWidth = 1.2.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
-                )
-
-                // Vertical faint frequency grid lines at Bass / Mid / Treble
-                listOf(EqCurveMath.BASS_X, EqCurveMath.MID_X, EqCurveMath.TREBLE_X).forEach { nx ->
-                    drawLine(
-                        color = guideColor.copy(alpha = 0.14f),
-                        start = Offset(nx * w, topGuideY),
-                        end = Offset(nx * w, bottomGuideY),
-                        strokeWidth = 1.dp.toPx()
-                    )
-                }
-
-                // Cubic Bézier path
-                val segments = EqCurveMath.buildCubicSegments(animBass, animMid, animTreble)
-                val strokePath = Path().apply {
-                    val first = segments.first().p0
-                    moveTo(first.x * w, first.y * h)
-                    for (seg in segments) {
-                        cubicTo(
-                            seg.c1.x * w, seg.c1.y * h,
-                            seg.c2.x * w, seg.c2.y * h,
-                            seg.p1.x * w, seg.p1.y * h
-                        )
-                    }
-                }
-
-                // Gradient fill under the curve
-                val fillPath = Path().apply {
-                    addPath(strokePath)
-                    lineTo(w, h)
-                    lineTo(0f, h)
-                    close()
-                }
-                drawPath(
-                    path = fillPath,
-                    brush = Brush.verticalGradient(
+                .drawWithCache {
+                    val w = size.width
+                    val h = size.height
+                    val zeroY = EqCurveMath.levelToNormalizedY(0f) * h
+                    val topGuideY = EqCurveMath.levelToNormalizedY(10f) * h
+                    val bottomGuideY = EqCurveMath.levelToNormalizedY(-10f) * h
+                    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+                    val gradientBrush = Brush.verticalGradient(
                         colors = listOf(
                             primary.copy(alpha = 0.24f),
                             primary.copy(alpha = 0.05f),
@@ -594,28 +540,79 @@ fun OneUiEqCurveVisualizer(
                         startY = topGuideY,
                         endY = h
                     )
-                )
+                    val strokePath = Path()
+                    val fillPath = Path()
+                    val strokeStyle = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    val guideStrokePx = 1.dp.toPx()
+                    val zeroStrokePx = 1.2.dp.toPx()
+                    val haloRadius = 9.dp.toPx()
+                    val outerDotRadius = 5.5.dp.toPx()
+                    val innerDotRadius = 3.5.dp.toPx()
 
-                // Main smooth curve stroke
-                drawPath(
-                    path = strokePath,
-                    color = primary,
-                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                )
+                    onDrawBehind {
+                        drawLine(
+                            color = guideColor.copy(alpha = 0.14f),
+                            start = Offset(0f, topGuideY),
+                            end = Offset(w, topGuideY),
+                            strokeWidth = guideStrokePx
+                        )
+                        drawLine(
+                            color = guideColor.copy(alpha = 0.14f),
+                            start = Offset(0f, bottomGuideY),
+                            end = Offset(w, bottomGuideY),
+                            strokeWidth = guideStrokePx
+                        )
+                        drawLine(
+                            color = guideColor,
+                            start = Offset(0f, zeroY),
+                            end = Offset(w, zeroY),
+                            strokeWidth = zeroStrokePx,
+                            pathEffect = dashEffect
+                        )
+                        listOf(EqCurveMath.BASS_X, EqCurveMath.MID_X, EqCurveMath.TREBLE_X).forEach { nx ->
+                            drawLine(
+                                color = guideColor.copy(alpha = 0.14f),
+                                start = Offset(nx * w, topGuideY),
+                                end = Offset(nx * w, bottomGuideY),
+                                strokeWidth = guideStrokePx
+                            )
+                        }
 
-                // Band anchor node dots (Bass, Mid, Treble)
-                val anchors = listOf(
-                    EqCurveMath.BASS_X to EqCurveMath.levelToNormalizedY(animBass),
-                    EqCurveMath.MID_X to EqCurveMath.levelToNormalizedY(animMid),
-                    EqCurveMath.TREBLE_X to EqCurveMath.levelToNormalizedY(animTreble)
-                )
-                anchors.forEach { (nx, ny) ->
-                    val center = Offset(nx * w, ny * h)
-                    drawCircle(color = primary.copy(alpha = 0.20f), radius = 9.dp.toPx(), center = center)
-                    drawCircle(color = surfaceColor, radius = 5.5.dp.toPx(), center = center)
-                    drawCircle(color = primary, radius = 3.5.dp.toPx(), center = center)
+                        val segments = EqCurveMath.buildCubicSegments(animBass, animMid, animTreble)
+                        strokePath.reset()
+                        val first = segments.first().p0
+                        strokePath.moveTo(first.x * w, first.y * h)
+                        for (seg in segments) {
+                            strokePath.cubicTo(
+                                seg.c1.x * w, seg.c1.y * h,
+                                seg.c2.x * w, seg.c2.y * h,
+                                seg.p1.x * w, seg.p1.y * h
+                            )
+                        }
+
+                        fillPath.reset()
+                        fillPath.addPath(strokePath)
+                        fillPath.lineTo(w, h)
+                        fillPath.lineTo(0f, h)
+                        fillPath.close()
+
+                        drawPath(path = fillPath, brush = gradientBrush)
+                        drawPath(path = strokePath, color = primary, style = strokeStyle)
+
+                        val anchors = listOf(
+                            EqCurveMath.BASS_X to EqCurveMath.levelToNormalizedY(animBass),
+                            EqCurveMath.MID_X to EqCurveMath.levelToNormalizedY(animMid),
+                            EqCurveMath.TREBLE_X to EqCurveMath.levelToNormalizedY(animTreble)
+                        )
+                        anchors.forEach { (nx, ny) ->
+                            val center = Offset(nx * w, ny * h)
+                            drawCircle(color = primary.copy(alpha = 0.20f), radius = haloRadius, center = center)
+                            drawCircle(color = surfaceColor, radius = outerDotRadius, center = center)
+                            drawCircle(color = primary, radius = innerDotRadius, center = center)
+                        }
+                    }
                 }
-            }
+        ) {
 
             // Crisp tabular dB scale labels on left edge
             Text(
@@ -683,13 +680,15 @@ fun OneUiBandCapsuleSlider(
 ) {
     val haptic = LocalHapticFeedback.current
     var liveValue by remember(value) { mutableIntStateOf(value.coerceIn(-10, 10)) }
+    var isDragging by remember { mutableStateOf(false) }
     var barSize by remember { mutableStateOf(IntSize.Zero) }
 
     val animLevel by animateFloatAsState(
         targetValue = liveValue.toFloat(),
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
         label = "eqBand_$label"
     )
+    val displayLevel = if (isDragging) liveValue.toFloat() else animLevel
 
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
     val primary = MaterialTheme.colorScheme.primary
@@ -731,6 +730,7 @@ fun OneUiBandCapsuleSlider(
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
                         onDragStart = { start ->
+                            isDragging = true
                             val w = barSize.width.coerceAtLeast(1)
                             val next = AncBarLogic.fractionToEqLevel(start.x / w.toFloat())
                             if (next != liveValue) {
@@ -749,8 +749,12 @@ fun OneUiBandCapsuleSlider(
                                 onPreviewChanged(next)
                             }
                         },
-                        onDragEnd = { onValueCommitted(liveValue) },
+                        onDragEnd = {
+                            isDragging = false
+                            onValueCommitted(liveValue)
+                        },
                         onDragCancel = {
+                            isDragging = false
                             liveValue = value.coerceIn(-10, 10)
                             onPreviewChanged(liveValue)
                         }
@@ -763,7 +767,7 @@ fun OneUiBandCapsuleSlider(
                 val inset = h * 0.5f
                 val span = (w - inset * 2f).coerceAtLeast(1f)
                 val centerX = inset + span * 0.5f
-                val targetX = inset + ((animLevel + 10f) / 20f) * span
+                val targetX = inset + ((displayLevel + 10f) / 20f) * span
 
                 // Center zero tick
                 drawLine(

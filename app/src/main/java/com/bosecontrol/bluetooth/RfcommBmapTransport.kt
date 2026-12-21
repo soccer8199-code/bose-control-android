@@ -21,11 +21,25 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 class RfcommBmapTransport private constructor(
     private val socket: BluetoothSocket,
     override val connectionTraces: List<ConnectionAttemptTrace>
 ) : BmapTransport {
+
+    private data class PendingWaiter(
+        val fblock: Int,
+        val func: Int,
+        val deferred: CompletableDeferred<BmapPacket>
+    )
+
+    private class PendingDrain(
+        val fblock: Int,
+        val func: Int,
+        val items: MutableList<BmapPacket> = mutableListOf(),
+        @Volatile var lastReceivedAt: Long = 0L
+    )
 
     override val kind: TransportKind = TransportKind.RFCOMM
     private val closed = AtomicBoolean(false)
@@ -40,17 +54,11 @@ class RfcommBmapTransport private constructor(
     )
     override val unsolicitedPackets: SharedFlow<BmapPacket> = _unsolicited.asSharedFlow()
 
-    private val incomingPackets = MutableSharedFlow<BmapPacket>(
-        replay = 0,
-        extraBufferCapacity = 64,
-        onBufferOverflow = BufferOverflow.DROP_OLDEST
-    )
+    private val pendingWaiter = AtomicReference<PendingWaiter?>(null)
+    private val pendingDrain = AtomicReference<PendingDrain?>(null)
 
     @Volatile
-    private var activeWaitKey: Pair<Int, Int>? = null
-
-    @Volatile
-    private var activeDrainKey: Pair<Int, Int>? = null
+    private var lastWriteAtMs: Long = 0L
 
     private var readerJob: Job? = null
 
@@ -67,17 +75,44 @@ class RfcommBmapTransport private constructor(
                 while (isActive && !closed.get()) {
                     val count = input.read(readBuf)
                     if (count <= 0) break
-                    val combined = ByteArray(remainder.size + count)
-                    remainder.copyInto(combined, 0)
-                    readBuf.copyInto(combined, remainder.size, 0, count)
+                    val combined = if (remainder.isEmpty()) {
+                        readBuf.copyOf(count)
+                    } else {
+                        ByteArray(remainder.size + count).also { dst ->
+                            remainder.copyInto(dst, 0)
+                            readBuf.copyInto(dst, remainder.size, 0, count)
+                        }
+                    }
 
                     val parsed = BmapCodec.parseAllPackets(combined)
                     remainder = parsed.remainder
                     for (pkt in parsed.packets) {
-                        incomingPackets.tryEmit(pkt)
-                        val key = pkt.fblock to pkt.func
-                        val isExpected = (key == activeWaitKey) || (key == activeDrainKey)
-                        if (!isExpected && pkt.op == BmapOp.STATUS) {
+                        var consumed = false
+
+                        val waiter = pendingWaiter.get()
+                        if (waiter != null &&
+                            pkt.fblock == waiter.fblock &&
+                            pkt.func == waiter.func &&
+                            (pkt.op == BmapOp.STATUS || pkt.op == BmapOp.RESULT || pkt.op == BmapOp.ERROR)
+                        ) {
+                            if (pendingWaiter.compareAndSet(waiter, null)) {
+                                waiter.deferred.complete(pkt)
+                                consumed = true
+                            }
+                        }
+
+                        if (!consumed) {
+                            val drain = pendingDrain.get()
+                            if (drain != null && pkt.fblock == drain.fblock && pkt.func == drain.func) {
+                                synchronized(drain) {
+                                    drain.items.add(pkt)
+                                    drain.lastReceivedAt = System.currentTimeMillis()
+                                }
+                                consumed = true
+                            }
+                        }
+
+                        if (!consumed && pkt.op == BmapOp.STATUS) {
                             _unsolicited.tryEmit(pkt)
                         }
                     }
@@ -86,38 +121,37 @@ class RfcommBmapTransport private constructor(
                 // Socket closed or disconnected
             } finally {
                 closed.set(true)
+                pendingWaiter.getAndSet(null)?.deferred?.completeExceptionally(IOException("RFCOMM disconnected"))
             }
+        }
+    }
+
+    private suspend fun paceWriteIfNeeded() {
+        val elapsed = System.currentTimeMillis() - lastWriteAtMs
+        if (elapsed in 0 until MIN_WRITE_SPACING_MS) {
+            delay(MIN_WRITE_SPACING_MS - elapsed)
         }
     }
 
     override suspend fun sendAndReceive(packet: BmapPacket, timeoutMs: Long): BmapPacket = ioMutex.withLock {
         if (!isConnected) throw IOException("RFCOMM socket is not connected")
-        val targetKey = packet.fblock to packet.func
+        paceWriteIfNeeded()
+
         val deferred = CompletableDeferred<BmapPacket>()
-
-        val collectorJob = scope.launch {
-            incomingPackets.collect { pkt ->
-                if (pkt.fblock == targetKey.first && pkt.func == targetKey.second &&
-                    (pkt.op == BmapOp.STATUS || pkt.op == BmapOp.RESULT || pkt.op == BmapOp.ERROR)
-                ) {
-                    deferred.complete(pkt)
-                }
-            }
-        }
-
-        activeWaitKey = targetKey
+        val waiter = PendingWaiter(packet.fblock, packet.func, deferred)
+        pendingWaiter.set(waiter)
         try {
             withContext(Dispatchers.IO) {
                 socket.outputStream.write(packet.toBytes())
                 socket.outputStream.flush()
             }
-            delay(WRITE_SETTLE_MS)
+            lastWriteAtMs = System.currentTimeMillis()
+            // Event-driven wakeup: completes immediately on reader thread receipt (0ms artificial wait)
             withTimeout(timeoutMs) {
                 deferred.await()
             }
         } finally {
-            activeWaitKey = null
-            collectorJob.cancel()
+            pendingWaiter.compareAndSet(waiter, null)
         }
     }
 
@@ -129,46 +163,35 @@ class RfcommBmapTransport private constructor(
         idleWindowMs: Long
     ): List<BmapPacket> = ioMutex.withLock {
         if (!isConnected) throw IOException("RFCOMM socket is not connected")
-        val collected = mutableListOf<BmapPacket>()
-        var lastReceivedAt = System.currentTimeMillis()
-        val drainKey = collectFblock to collectFunc
+        paceWriteIfNeeded()
 
-        val collectorJob = scope.launch {
-            incomingPackets.collect { pkt ->
-                if (pkt.fblock == collectFblock && pkt.func == collectFunc) {
-                    synchronized(collected) {
-                        collected.add(pkt)
-                        lastReceivedAt = System.currentTimeMillis()
-                    }
-                }
-            }
-        }
-
-        activeDrainKey = drainKey
+        val drain = PendingDrain(collectFblock, collectFunc)
+        pendingDrain.set(drain)
         try {
             withContext(Dispatchers.IO) {
                 socket.outputStream.write(packet.toBytes())
                 socket.outputStream.flush()
             }
-            delay(WRITE_SETTLE_MS)
+            lastWriteAtMs = System.currentTimeMillis()
             val deadline = System.currentTimeMillis() + totalTimeoutMs
             while (System.currentTimeMillis() < deadline) {
-                delay(50L)
+                delay(25L)
                 val now = System.currentTimeMillis()
-                val hasAny = synchronized(collected) { collected.isNotEmpty() }
-                if (hasAny && (now - lastReceivedAt) >= idleWindowMs) {
-                    break
+                val done = synchronized(drain) {
+                    drain.items.isNotEmpty() && (now - drain.lastReceivedAt) >= idleWindowMs
                 }
+                if (done) break
             }
-            synchronized(collected) { collected.toList() }
+            synchronized(drain) { drain.items.toList() }
         } finally {
-            activeDrainKey = null
-            collectorJob.cancel()
+            pendingDrain.compareAndSet(drain, null)
         }
     }
 
     override suspend fun close() {
         if (closed.compareAndSet(false, true)) {
+            pendingWaiter.getAndSet(null)?.deferred?.cancel()
+            pendingDrain.set(null)
             readerJob?.cancel()
             scope.cancel()
             withContext(Dispatchers.IO) {
@@ -178,8 +201,9 @@ class RfcommBmapTransport private constructor(
     }
 
     companion object {
-        private const val WRITE_SETTLE_MS = 25L
-        private const val GREETING_DRAIN_MS = 160L
+        private const val MIN_WRITE_SPACING_MS = 15L
+        private const val GREETING_DRAIN_MAX_MS = 85L
+        private const val GREETING_IDLE_EXIT_MS = 30L
 
         @SuppressLint("MissingPermission")
         suspend fun connect(device: BluetoothDevice): Pair<RfcommBmapTransport?, List<ConnectionAttemptTrace>> =
@@ -246,15 +270,23 @@ class RfcommBmapTransport private constructor(
             val input = socket.inputStream
             val drained = ByteArrayOutputStream()
             val buf = ByteArray(256)
-            val deadline = System.currentTimeMillis() + GREETING_DRAIN_MS
+            val start = System.currentTimeMillis()
+            val deadline = start + GREETING_DRAIN_MAX_MS
+            var lastDataAt = start
             try {
                 while (System.currentTimeMillis() < deadline) {
                     val avail = input.available()
                     if (avail > 0) {
                         val n = input.read(buf, 0, minOf(avail, buf.size))
-                        if (n > 0) drained.write(buf, 0, n)
+                        if (n > 0) {
+                            drained.write(buf, 0, n)
+                            lastDataAt = System.currentTimeMillis()
+                        }
                     } else {
-                        Thread.sleep(25L)
+                        if (System.currentTimeMillis() - lastDataAt >= GREETING_IDLE_EXIT_MS) {
+                            break
+                        }
+                        Thread.sleep(10L)
                     }
                 }
             } catch (_: Exception) {

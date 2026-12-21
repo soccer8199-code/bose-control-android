@@ -181,15 +181,35 @@ fun BoseControlApp(
                             )
                             AncAndSpatialControlCard(
                                 state = state,
-                                onAncCommit = { lvl -> scope.launch { repository.setAncLevel(lvl) } },
-                                onSpatialSelect = { mode -> scope.launch { repository.setSpatialMode(mode) } },
-                                onWindToggle = { on -> scope.launch { repository.setWindBlock(on) } },
-                                onActiveSenseToggle = { on -> scope.launch { repository.toggleActiveSense(on) } }
+                                onAncCommit = { lvl ->
+                                    repository.submitAncLevel(lvl) { err ->
+                                        scope.launch { snackbarHostState.showSnackbar(err) }
+                                    }
+                                },
+                                onSpatialSelect = { mode ->
+                                    repository.submitSpatialMode(mode) { err ->
+                                        scope.launch { snackbarHostState.showSnackbar(err) }
+                                    }
+                                },
+                                onWindToggle = { on ->
+                                    repository.submitWindBlock(on) { err ->
+                                        scope.launch { snackbarHostState.showSnackbar(err) }
+                                    }
+                                },
+                                onActiveSenseToggle = { on ->
+                                    repository.submitActiveSense(on) { err ->
+                                        scope.launch { snackbarHostState.showSnackbar(err) }
+                                    }
+                                }
                             )
                             SituationPresetsSection(
                                 state = state,
                                 columns = 3,
-                                onApply = { p -> scope.launch { repository.applySituationPreset(p) } },
+                                onApply = { p ->
+                                    repository.submitSituationPreset(p) { err ->
+                                        scope.launch { snackbarHostState.showSnackbar(err) }
+                                    }
+                                },
                                 onOverwriteCurrent = { id ->
                                     repository.overwriteSituationPresetWithCurrent(id)
                                     scope.launch { snackbarHostState.showSnackbar("현재 설정으로 덮어쓰기 완료") }
@@ -212,7 +232,11 @@ fun BoseControlApp(
                                 state = state,
                                 eqPanelMode = eqPanelMode,
                                 onEqPanelModeChange = { eqPanelMode = it },
-                                onApplyEq = { eq, id -> scope.launch { repository.applyEq(eq, id) } },
+                                onApplyEq = { eq, id ->
+                                    repository.submitEq(eq, id) { err ->
+                                        scope.launch { snackbarHostState.showSnackbar(err) }
+                                    }
+                                },
                                 onSaveCurrentEq = { showAddEqSheet = true },
                                 onEditEqPreset = { editingEqPreset = it },
                                 onRestoreDefaults = { repository.restoreDefaultEqPresets() },
@@ -221,7 +245,7 @@ fun BoseControlApp(
                                 onTenBandManualPreampChange = { repository.setTenBandManualPreamp(it) },
                                 onTenBandLimiterChange = { repository.setTenBandLimiterEnabled(it) },
                                 onTenBandBandChanged = { idx, db ->
-                                    repository.setTenBandSettings(state.tenBandSettings.withBand(idx, db), presetId = null)
+                                    repository.updateTenBandSingleBand(idx, db)
                                 },
                                 onSelectTenBandPreset = { repository.applyTenBandPreset(it) },
                                 onEditTenBandPreset = { editingTenBandPreset = it },
@@ -291,15 +315,35 @@ fun BoseControlApp(
                                 )
                                 AncAndSpatialControlCard(
                                     state = state,
-                                    onAncCommit = { lvl -> scope.launch { repository.setAncLevel(lvl) } },
-                                    onSpatialSelect = { mode -> scope.launch { repository.setSpatialMode(mode) } },
-                                    onWindToggle = { on -> scope.launch { repository.setWindBlock(on) } },
-                                    onActiveSenseToggle = { on -> scope.launch { repository.toggleActiveSense(on) } }
+                                    onAncCommit = { lvl ->
+                                        repository.submitAncLevel(lvl) { err ->
+                                            scope.launch { snackbarHostState.showSnackbar(err) }
+                                        }
+                                    },
+                                    onSpatialSelect = { mode ->
+                                        repository.submitSpatialMode(mode) { err ->
+                                            scope.launch { snackbarHostState.showSnackbar(err) }
+                                        }
+                                    },
+                                    onWindToggle = { on ->
+                                        repository.submitWindBlock(on) { err ->
+                                            scope.launch { snackbarHostState.showSnackbar(err) }
+                                        }
+                                    },
+                                    onActiveSenseToggle = { on ->
+                                        repository.submitActiveSense(on) { err ->
+                                            scope.launch { snackbarHostState.showSnackbar(err) }
+                                        }
+                                    }
                                 )
                                 SituationPresetsSection(
                                     state = state,
                                     columns = 2,
-                                    onApply = { p -> scope.launch { repository.applySituationPreset(p) } },
+                                    onApply = { p ->
+                                        repository.submitSituationPreset(p) { err ->
+                                            scope.launch { snackbarHostState.showSnackbar(err) }
+                                        }
+                                    },
                                     onOverwriteCurrent = { id ->
                                         repository.overwriteSituationPresetWithCurrent(id)
                                         scope.launch { snackbarHostState.showSnackbar("현재 설정으로 덮어쓰기 완료") }
@@ -315,7 +359,11 @@ fun BoseControlApp(
                                     state = state,
                                     eqPanelMode = eqPanelMode,
                                     onEqPanelModeChange = { eqPanelMode = it },
-                                    onApplyEq = { eq, id -> scope.launch { repository.applyEq(eq, id) } },
+                                    onApplyEq = { eq, id ->
+                                        repository.submitEq(eq, id) { err ->
+                                            scope.launch { snackbarHostState.showSnackbar(err) }
+                                        }
+                                    },
                                     onSaveCurrentEq = { showAddEqSheet = true },
                                     onEditEqPreset = { editingEqPreset = it },
                                     onRestoreDefaults = { repository.restoreDefaultEqPresets() },
@@ -324,7 +372,7 @@ fun BoseControlApp(
                                     onTenBandManualPreampChange = { repository.setTenBandManualPreamp(it) },
                                     onTenBandLimiterChange = { repository.setTenBandLimiterEnabled(it) },
                                     onTenBandBandChanged = { idx, db ->
-                                        repository.setTenBandSettings(state.tenBandSettings.withBand(idx, db), presetId = null)
+                                        repository.updateTenBandSingleBand(idx, db)
                                     },
                                     onSelectTenBandPreset = { repository.applyTenBandPreset(it) },
                                     onEditTenBandPreset = { editingTenBandPreset = it },

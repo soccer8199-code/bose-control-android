@@ -81,7 +81,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         hasBtPermissionState.value = repository.transportManager.hasBluetoothPermissions()
         if (hasBtPermissionState.value) {
-            repository.refreshBondedDevices()
+            repository.warmUpInBackground()
         }
     }
 

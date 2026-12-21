@@ -219,10 +219,25 @@ class BmapClient(
 
     suspend fun setEq(eq: EqSettings): Result<EqSettings> {
         val clamped = eq.clamped()
-        val packets = QcUltra2Codec.buildSetAllEqBands(clamped)
+        val bands = listOf(
+            EqBand.BASS to clamped.bass,
+            EqBand.MID to clamped.mid,
+            EqBand.TREBLE to clamped.treble
+        )
+        return setEqBands(bands, clamped)
+    }
+
+    suspend fun setEqBands(
+        bandsToWrite: List<Pair<EqBand, Int>>,
+        targetEq: EqSettings
+    ): Result<EqSettings> {
+        val clamped = targetEq.clamped()
+        if (bandsToWrite.isEmpty()) {
+            return Result.success(clamped)
+        }
         var lastError: BmapPacket? = null
-        for (pkt in packets) {
-            val resp = request(pkt)
+        for ((band, value) in bandsToWrite) {
+            val resp = request(QcUltra2Codec.buildSetEqBand(band, value))
             if (resp.isError) {
                 lastError = resp
             }

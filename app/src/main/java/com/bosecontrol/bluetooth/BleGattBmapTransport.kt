@@ -18,6 +18,7 @@ import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicReference
 
 class BleGattBmapTransport private constructor(
     private val gatt: BluetoothGatt,
@@ -27,11 +28,23 @@ class BleGattBmapTransport private constructor(
     override val connectionTraces: List<ConnectionAttemptTrace>
 ) : BmapTransport {
 
+    private data class PendingWaiter(
+        val fblock: Int,
+        val func: Int,
+        val deferred: CompletableDeferred<BmapPacket>
+    )
+
+    private class PendingDrain(
+        val fblock: Int,
+        val func: Int,
+        val items: MutableList<BmapPacket> = mutableListOf(),
+        @Volatile var lastReceivedAt: Long = 0L
+    )
+
     override val kind: TransportKind = TransportKind.BLE_GATT
     private val closed = AtomicBoolean(false)
     override val isConnected: Boolean get() = !closed.get() && callbackHandler.connected.get()
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val ioMutex = Mutex()
     private val _unsolicited = MutableSharedFlow<BmapPacket>(
         replay = 0,
@@ -40,20 +53,34 @@ class BleGattBmapTransport private constructor(
     )
     override val unsolicitedPackets: SharedFlow<BmapPacket> = _unsolicited.asSharedFlow()
 
-    @Volatile
-    private var activeWaitKey: Pair<Int, Int>? = null
-
-    @Volatile
-    private var activeDrainKey: Pair<Int, Int>? = null
-
     init {
-        scope.launch {
-            callbackHandler.incomingPackets.collect { pkt ->
-                val key = pkt.fblock to pkt.func
-                val isExpected = (key == activeWaitKey) || (key == activeDrainKey)
-                if (!isExpected && pkt.op == BmapOp.STATUS) {
-                    _unsolicited.tryEmit(pkt)
+        callbackHandler.onPacketReceived = { pkt ->
+            var consumed = false
+            val waiter = callbackHandler.pendingWaiter.get()
+            if (waiter != null &&
+                pkt.fblock == waiter.fblock &&
+                pkt.func == waiter.func &&
+                (pkt.op == BmapOp.STATUS || pkt.op == BmapOp.RESULT || pkt.op == BmapOp.ERROR)
+            ) {
+                if (callbackHandler.pendingWaiter.compareAndSet(waiter, null)) {
+                    waiter.deferred.complete(pkt)
+                    consumed = true
                 }
+            }
+
+            if (!consumed) {
+                val drain = callbackHandler.pendingDrain.get()
+                if (drain != null && pkt.fblock == drain.fblock && pkt.func == drain.func) {
+                    synchronized(drain) {
+                        drain.items.add(pkt)
+                        drain.lastReceivedAt = System.currentTimeMillis()
+                    }
+                    consumed = true
+                }
+            }
+
+            if (!consumed && pkt.op == BmapOp.STATUS) {
+                _unsolicited.tryEmit(pkt)
             }
         }
     }
@@ -98,20 +125,9 @@ class BleGattBmapTransport private constructor(
 
     override suspend fun sendAndReceive(packet: BmapPacket, timeoutMs: Long): BmapPacket = ioMutex.withLock {
         if (!isConnected) throw IOException("BLE GATT is not connected")
-        val targetKey = packet.fblock to packet.func
         val deferred = CompletableDeferred<BmapPacket>()
-
-        val collectorJob = scope.launch {
-            callbackHandler.incomingPackets.collect { pkt ->
-                if (pkt.fblock == targetKey.first && pkt.func == targetKey.second &&
-                    (pkt.op == BmapOp.STATUS || pkt.op == BmapOp.RESULT || pkt.op == BmapOp.ERROR)
-                ) {
-                    deferred.complete(pkt)
-                }
-            }
-        }
-
-        activeWaitKey = targetKey
+        val waiter = PendingWaiter(packet.fblock, packet.func, deferred)
+        callbackHandler.pendingWaiter.set(waiter)
         try {
             val segments = BleFramer.segmentForBle(packet.toBytes(), negotiatedMtu)
             for (seg in segments) {
@@ -121,8 +137,7 @@ class BleGattBmapTransport private constructor(
                 deferred.await()
             }
         } finally {
-            activeWaitKey = null
-            collectorJob.cancel()
+            callbackHandler.pendingWaiter.compareAndSet(waiter, null)
         }
     }
 
@@ -134,21 +149,8 @@ class BleGattBmapTransport private constructor(
         idleWindowMs: Long
     ): List<BmapPacket> = ioMutex.withLock {
         if (!isConnected) throw IOException("BLE GATT is not connected")
-        val collected = mutableListOf<BmapPacket>()
-        var lastReceivedAt = System.currentTimeMillis()
-
-        val collectorJob = scope.launch {
-            callbackHandler.incomingPackets.collect { pkt ->
-                if (pkt.fblock == collectFblock && pkt.func == collectFunc) {
-                    synchronized(collected) {
-                        collected.add(pkt)
-                        lastReceivedAt = System.currentTimeMillis()
-                    }
-                }
-            }
-        }
-
-        activeDrainKey = collectFblock to collectFunc
+        val drain = PendingDrain(collectFblock, collectFunc)
+        callbackHandler.pendingDrain.set(drain)
         try {
             val segments = BleFramer.segmentForBle(packet.toBytes(), negotiatedMtu)
             for (seg in segments) {
@@ -156,24 +158,24 @@ class BleGattBmapTransport private constructor(
             }
             val deadline = System.currentTimeMillis() + totalTimeoutMs
             while (System.currentTimeMillis() < deadline) {
-                delay(50L)
+                delay(25L)
                 val now = System.currentTimeMillis()
-                val hasAny = synchronized(collected) { collected.isNotEmpty() }
-                if (hasAny && (now - lastReceivedAt) >= idleWindowMs) {
-                    break
+                val done = synchronized(drain) {
+                    drain.items.isNotEmpty() && (now - drain.lastReceivedAt) >= idleWindowMs
                 }
+                if (done) break
             }
-            synchronized(collected) { collected.toList() }
+            synchronized(drain) { drain.items.toList() }
         } finally {
-            activeDrainKey = null
-            collectorJob.cancel()
+            callbackHandler.pendingDrain.compareAndSet(drain, null)
         }
     }
 
     @SuppressLint("MissingPermission")
     override suspend fun close() {
         if (closed.compareAndSet(false, true)) {
-            scope.cancel()
+            callbackHandler.pendingWaiter.getAndSet(null)?.deferred?.cancel()
+            callbackHandler.pendingDrain.set(null)
             runCatching { gatt.disconnect() }
             runCatching { gatt.close() }
         }
@@ -189,12 +191,12 @@ class BleGattBmapTransport private constructor(
         @Volatile
         var pendingCharWrite: CompletableDeferred<Int>? = null
 
+        val pendingWaiter = AtomicReference<PendingWaiter?>(null)
+        val pendingDrain = AtomicReference<PendingDrain?>(null)
+        @Volatile
+        var onPacketReceived: ((BmapPacket) -> Unit)? = null
+
         private val reassembler = BleReassembler()
-        val incomingPackets = MutableSharedFlow<BmapPacket>(
-            replay = 0,
-            extraBufferCapacity = 64,
-            onBufferOverflow = BufferOverflow.DROP_OLDEST
-        )
 
         override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
             if (status == BluetoothGatt.GATT_SUCCESS && newState == BluetoothProfile.STATE_CONNECTED) {
@@ -207,6 +209,9 @@ class BleGattBmapTransport private constructor(
                 }
                 pendingCharWrite?.complete(status)
                 pendingDescriptorWrite?.complete(status)
+                pendingWaiter.getAndSet(null)?.deferred?.completeExceptionally(
+                    IOException("BLE GATT disconnected (status=$status)")
+                )
             }
         }
 
@@ -269,8 +274,9 @@ class BleGattBmapTransport private constructor(
             val packets = synchronized(reassembler) {
                 reassembler.feedAndParse(frame)
             } ?: return
+            val listener = onPacketReceived ?: return
             for (pkt in packets) {
-                incomingPackets.tryEmit(pkt)
+                listener(pkt)
             }
         }
     }
@@ -306,7 +312,7 @@ class BleGattBmapTransport private constructor(
                     return@withContext null to traces
                 }
 
-                val connected = withTimeoutOrNull(7000L) { bridge.connectionDeferred.await() } ?: false
+                val connected = withTimeoutOrNull(6500L) { bridge.connectionDeferred.await() } ?: false
                 if (!connected) {
                     runCatching { gatt.close() }
                     traces.add(
@@ -321,10 +327,10 @@ class BleGattBmapTransport private constructor(
                     return@withContext null to traces
                 }
 
-                // Request MTU 247 (non-fatal if device stays on default 23)
+                // Request MTU 247 (fast timeout so we don't stall on non-responding stacks)
                 val mtuStart = System.currentTimeMillis()
                 gatt.requestMtu(BleFramer.DEFAULT_REQUESTED_MTU)
-                val negotiatedMtu = withTimeoutOrNull(2500L) { bridge.mtuDeferred.await() }
+                val negotiatedMtu = withTimeoutOrNull(1800L) { bridge.mtuDeferred.await() }
                     ?: BleFramer.DEFAULT_FALLBACK_MTU
                 traces.add(
                     ConnectionAttemptTrace(
@@ -339,7 +345,7 @@ class BleGattBmapTransport private constructor(
                 // Discover services
                 val discStart = System.currentTimeMillis()
                 gatt.discoverServices()
-                val discStatus = withTimeoutOrNull(5000L) { bridge.servicesDeferred.await() } ?: -1
+                val discStatus = withTimeoutOrNull(4500L) { bridge.servicesDeferred.await() } ?: -1
                 if (discStatus != BluetoothGatt.GATT_SUCCESS) {
                     runCatching { gatt.close() }
                     traces.add(
@@ -425,7 +431,7 @@ class BleGattBmapTransport private constructor(
                         return@withContext null to traces
                     }
 
-                    val descStatus = withTimeoutOrNull(3000L) { descDeferred.await() } ?: -1
+                    val descStatus = withTimeoutOrNull(2500L) { descDeferred.await() } ?: -1
                     if (descStatus != BluetoothGatt.GATT_SUCCESS) {
                         runCatching { gatt.close() }
                         traces.add(

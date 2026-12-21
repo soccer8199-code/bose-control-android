@@ -1,4 +1,4 @@
-﻿# BoseControl Android (`v0.3.0`)
+﻿# BoseControl Android (`v0.3.1`)
 
 **Bose QuietComfort Ultra Headphones (2nd Gen, QC Ultra 2 HP / `wolverine`, PID `0x4082`)**를 공식 보스 앱·계정·클라우드 없이 로컬 블루투스(BMAP)로 직접 제어하는 개인용 안드로이드 컨트롤러 앱입니다.
 

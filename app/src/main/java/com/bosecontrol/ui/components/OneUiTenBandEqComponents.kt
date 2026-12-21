@@ -26,6 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -197,71 +198,16 @@ fun OneUiTenBandCurveVisualizer(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(height - 34.dp)
-        ) {
-            Canvas(modifier = Modifier.fillMaxSize()) {
-                val w = size.width
-                val h = size.height
-                val zeroY = EqCurveMath.tenBandGainToNormalizedY(0f) * h
-                val topY = EqCurveMath.tenBandGainToNormalizedY(12f) * h
-                val bottomY = EqCurveMath.tenBandGainToNormalizedY(-12f) * h
-                val plusSixY = EqCurveMath.tenBandGainToNormalizedY(6f) * h
-                val minusSixY = EqCurveMath.tenBandGainToNormalizedY(-6f) * h
-
-                // Subtle horizontal dB guides
-                listOf(topY, plusSixY, minusSixY, bottomY).forEach { y ->
-                    drawLine(
-                        color = guideColor.copy(alpha = 0.14f),
-                        start = Offset(0f, y),
-                        end = Offset(w, y),
-                        strokeWidth = 1.dp.toPx()
-                    )
-                }
-
-                // Dashed 0 dB center line
-                drawLine(
-                    color = guideColor,
-                    start = Offset(0f, zeroY),
-                    end = Offset(w, zeroY),
-                    strokeWidth = 1.2.dp.toPx(),
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
-                )
-
-                val anchors = EqCurveMath.buildTenBandAnchorPoints(animatedGains)
-                val segments = EqCurveMath.buildTenBandCubicSegments(animatedGains)
-
-                // Subtle vertical frequency lines
-                anchors.forEach { pt ->
-                    drawLine(
-                        color = guideColor.copy(alpha = 0.10f),
-                        start = Offset(pt.x * w, topY),
-                        end = Offset(pt.x * w, bottomY),
-                        strokeWidth = 1.dp.toPx()
-                    )
-                }
-
-                // Smooth Cubic Bézier path
-                val strokePath = Path().apply {
-                    val first = segments.first().p0
-                    moveTo(first.x * w, first.y * h)
-                    for (seg in segments) {
-                        cubicTo(
-                            seg.c1.x * w, seg.c1.y * h,
-                            seg.c2.x * w, seg.c2.y * h,
-                            seg.p1.x * w, seg.p1.y * h
-                        )
-                    }
-                }
-
-                // Soft gradient fill under curve
-                val fillPath = Path().apply {
-                    addPath(strokePath)
-                    lineTo(anchors.last().x * w, h)
-                    lineTo(anchors.first().x * w, h)
-                    close()
-                }
-                drawPath(
-                    path = fillPath,
-                    brush = Brush.verticalGradient(
+                .drawWithCache {
+                    val w = size.width
+                    val h = size.height
+                    val zeroY = EqCurveMath.tenBandGainToNormalizedY(0f) * h
+                    val topY = EqCurveMath.tenBandGainToNormalizedY(12f) * h
+                    val bottomY = EqCurveMath.tenBandGainToNormalizedY(-12f) * h
+                    val plusSixY = EqCurveMath.tenBandGainToNormalizedY(6f) * h
+                    val minusSixY = EqCurveMath.tenBandGainToNormalizedY(-6f) * h
+                    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f), 0f)
+                    val gradientBrush = Brush.verticalGradient(
                         colors = listOf(
                             primary.copy(alpha = if (enabled) 0.25f else 0.10f),
                             primary.copy(alpha = 0.04f),
@@ -270,23 +216,73 @@ fun OneUiTenBandCurveVisualizer(
                         startY = topY,
                         endY = h
                     )
-                )
+                    val strokePath = Path()
+                    val fillPath = Path()
+                    val strokeStyle = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    val guidePx = 1.dp.toPx()
+                    val zeroPx = 1.2.dp.toPx()
+                    val haloR = 6.5.dp.toPx()
+                    val outerR = 4.dp.toPx()
+                    val innerR = 2.6.dp.toPx()
 
-                // Curve stroke
-                drawPath(
-                    path = strokePath,
-                    color = primary,
-                    style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                )
+                    onDrawBehind {
+                        listOf(topY, plusSixY, minusSixY, bottomY).forEach { y ->
+                            drawLine(
+                                color = guideColor.copy(alpha = 0.14f),
+                                start = Offset(0f, y),
+                                end = Offset(w, y),
+                                strokeWidth = guidePx
+                            )
+                        }
+                        drawLine(
+                            color = guideColor,
+                            start = Offset(0f, zeroY),
+                            end = Offset(w, zeroY),
+                            strokeWidth = zeroPx,
+                            pathEffect = dashEffect
+                        )
 
-                // 10 ISO band node dots
-                anchors.forEach { pt ->
-                    val c = Offset(pt.x * w, pt.y * h)
-                    drawCircle(color = primary.copy(alpha = 0.20f), radius = 6.5.dp.toPx(), center = c)
-                    drawCircle(color = surfaceColor, radius = 4.dp.toPx(), center = c)
-                    drawCircle(color = primary, radius = 2.6.dp.toPx(), center = c)
+                        val anchors = EqCurveMath.buildTenBandAnchorPoints(animatedGains)
+                        val segments = EqCurveMath.buildTenBandCubicSegments(animatedGains)
+
+                        anchors.forEach { pt ->
+                            drawLine(
+                                color = guideColor.copy(alpha = 0.10f),
+                                start = Offset(pt.x * w, topY),
+                                end = Offset(pt.x * w, bottomY),
+                                strokeWidth = guidePx
+                            )
+                        }
+
+                        strokePath.reset()
+                        val first = segments.first().p0
+                        strokePath.moveTo(first.x * w, first.y * h)
+                        for (seg in segments) {
+                            strokePath.cubicTo(
+                                seg.c1.x * w, seg.c1.y * h,
+                                seg.c2.x * w, seg.c2.y * h,
+                                seg.p1.x * w, seg.p1.y * h
+                            )
+                        }
+
+                        fillPath.reset()
+                        fillPath.addPath(strokePath)
+                        fillPath.lineTo(anchors.last().x * w, h)
+                        fillPath.lineTo(anchors.first().x * w, h)
+                        fillPath.close()
+
+                        drawPath(path = fillPath, brush = gradientBrush)
+                        drawPath(path = strokePath, color = primary, style = strokeStyle)
+
+                        anchors.forEach { pt ->
+                            val c = Offset(pt.x * w, pt.y * h)
+                            drawCircle(color = primary.copy(alpha = 0.20f), radius = haloR, center = c)
+                            drawCircle(color = surfaceColor, radius = outerR, center = c)
+                            drawCircle(color = primary, radius = innerR, center = c)
+                        }
+                    }
                 }
-            }
+        ) {
 
             Text(
                 "+12",
@@ -388,13 +384,16 @@ private fun VerticalBandCapsuleFader(
 ) {
     val haptic = LocalHapticFeedback.current
     var liveGain by remember(gainDb) { mutableFloatStateOf(TenBandEqSpec.roundToHalfDb(gainDb)) }
+    var isDragging by remember { mutableStateOf(false) }
     var barSize by remember { mutableStateOf(IntSize.Zero) }
 
     val animGain by animateFloatAsState(
         targetValue = liveGain,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        animationSpec = spring(stiffness = Spring.StiffnessMedium),
         label = "fader_$freqLabel"
     )
+    // 1:1 finger-locked response during drag; crisp spring on preset jump
+    val displayGain = if (isDragging) liveGain else animGain
 
     val trackColor = MaterialTheme.colorScheme.surfaceVariant
     val activeColor = if (enabled) {
@@ -446,6 +445,7 @@ private fun VerticalBandCapsuleFader(
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
                         onDragStart = { start ->
+                            isDragging = true
                             val h = barSize.height.coerceAtLeast(1)
                             val next = EqCurveMath.verticalFractionToHalfDb(start.y / h.toFloat())
                             if (next != liveGain) {
@@ -459,7 +459,6 @@ private fun VerticalBandCapsuleFader(
                             val h = barSize.height.coerceAtLeast(1)
                             val next = EqCurveMath.verticalFractionToHalfDb(change.position.y / h.toFloat())
                             if (next != liveGain) {
-                                // Tactile detent when crossing 0.0 dB or whole dB steps
                                 if (next == 0f || (liveGain < 0f && next > 0f) || (liveGain > 0f && next < 0f)) {
                                     haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                 }
@@ -467,7 +466,14 @@ private fun VerticalBandCapsuleFader(
                                 onGainChanged(next)
                             }
                         },
-                        onDragEnd = { onGainChanged(liveGain) }
+                        onDragEnd = {
+                            isDragging = false
+                            onGainChanged(liveGain)
+                        },
+                        onDragCancel = {
+                            isDragging = false
+                            liveGain = TenBandEqSpec.roundToHalfDb(gainDb)
+                        }
                     )
                 }
         ) {
@@ -477,7 +483,7 @@ private fun VerticalBandCapsuleFader(
                 val inset = w * 0.5f
                 val span = (h - inset * 2f).coerceAtLeast(1f)
                 val centerY = inset + span * 0.5f
-                val targetY = inset + ((12f - animGain) / 24f) * span
+                val targetY = inset + ((12f - displayGain) / 24f) * span
 
                 // 0 dB center guide mark
                 drawLine(
