@@ -88,12 +88,28 @@ data class HeadphoneSnapshot(
     val isCharging: Boolean? = null,
     val currentMode: HeadphoneMode = HeadphoneMode.UNKNOWN,
     val audioSettings: AudioSettings = AudioSettings(),
+    val cncState: CncState? = null,
+    val anrMode: AnrMode? = null,
     val eqSettings: EqSettings = EqSettings.FLAT,
     val multipointEnabled: Boolean? = null,
     val sidetone: SidetoneState? = null,
     val pairedDevices: List<PairedDeviceInfo> = emptyList(),
     val activeSource: ActiveSourceInfo? = null,
     val modeConfigs: List<ModeConfigItem> = emptyList()
+)
+
+data class CapabilityProbeOutcome(
+    val profile: BoseDeviceProfile,
+    val capabilities: DeviceCapabilities,
+    val probeSummary: LiveProbeSummary,
+    val productName: String? = null,
+    val firmwareVersion: String? = null,
+    val battery: BatteryInfo? = null,
+    val audioSettings: AudioSettings? = null,
+    val cncState: CncState? = null,
+    val anrMode: AnrMode? = null,
+    val eqSettings: EqSettings? = null,
+    val initNote: String? = null
 )
 
 class BmapClient(
@@ -106,6 +122,214 @@ class BmapClient(
 
     suspend fun request(packet: BmapPacket, timeoutMs: Long = 2500L): BmapPacket = mutex.withLock {
         transport.sendAndReceive(packet, timeoutMs)
+    }
+
+    suspend fun getBmapVersion(): String? {
+        val resp = request(QcUltra2Codec.buildGetBmapVersion())
+        return if (!resp.isError) QcUltra2Codec.parseBmapVersion(resp.payload) else null
+    }
+
+    suspend fun sendNc700Init(): Result<Unit> {
+        val resp = request(QcUltra2Codec.buildNc700InitNotifications())
+        return if (resp.isError) Result.failure(BmapProtocolException(resp)) else Result.success(Unit)
+    }
+
+    suspend fun getCnc(): CncState? {
+        val resp = request(QcUltra2Codec.buildGetCnc())
+        return if (!resp.isError) QcUltra2Codec.parseCnc(resp.payload) else null
+    }
+
+    suspend fun setCnc(ancLevel: Int, steps: Int = 11, ancEnabled: Boolean = true): Result<CncState> {
+        val clamped = ancLevel.coerceIn(0, 10)
+        val resp = request(QcUltra2Codec.buildSetCnc(clamped, steps, ancEnabled))
+        return if (resp.isError) {
+            Result.failure(BmapProtocolException(resp))
+        } else {
+            val parsed = QcUltra2Codec.parseCnc(resp.payload)
+                ?: CncState(
+                    steps = steps,
+                    step = QcUltra2Codec.ancLevelToCncStep(clamped, steps),
+                    ancLevel = clamped,
+                    ancEnabled = ancEnabled,
+                    flags = if (ancEnabled) 1 else 0
+                )
+            Result.success(parsed)
+        }
+    }
+
+    suspend fun getAnr(): AnrMode? {
+        val resp = request(QcUltra2Codec.buildGetAnr())
+        return if (!resp.isError) QcUltra2Codec.parseAnr(resp.payload) else null
+    }
+
+    suspend fun setAnr(mode: AnrMode): Result<AnrMode> {
+        val resp = request(QcUltra2Codec.buildSetAnr(mode))
+        return if (resp.isError) {
+            Result.failure(BmapProtocolException(resp))
+        } else {
+            Result.success(QcUltra2Codec.parseAnr(resp.payload) ?: mode)
+        }
+    }
+
+    /**
+     * Runs the profile's required initialization sequence and live-probes core BMAP capabilities.
+     * Silently treats Error 3 (FblockNotSupp) and Error 4 (FuncNotSupp) as unsupported.
+     */
+    suspend fun probeCapabilities(
+        hintProfile: BoseDeviceProfile,
+        manualOverride: Boolean = false
+    ): CapabilityProbeOutcome {
+        var initNote: String? = null
+        var bmapVersion: String? = null
+
+        when (hintProfile.initSequence) {
+            InitSequence.GET_0_1_REQUIRED, InitSequence.GET_0_1_OPTIONAL -> {
+                val r = runCatching { request(QcUltra2Codec.buildGetBmapVersion(), timeoutMs = 1500L) }.getOrNull()
+                if (r != null && !r.isError) {
+                    bmapVersion = QcUltra2Codec.parseBmapVersion(r.payload)
+                    initNote = "GET [0.1] OK ($bmapVersion)"
+                } else {
+                    initNote = "GET [0.1] skipped/err (${r?.errorCode()})"
+                }
+            }
+            InitSequence.NC700_NOTIFY_9_2 -> {
+                val r = runCatching { request(QcUltra2Codec.buildNc700InitNotifications(), timeoutMs = 1500L) }.getOrNull()
+                initNote = if (r != null && !r.isError) "NC700 [9.2] init OK" else "NC700 [9.2] init err=${r?.errorCode()}"
+            }
+            InitSequence.NONE -> Unit
+        }
+
+        val productName = runCatching { getProductName() }.getOrNull()
+        val firmware = runCatching { getFirmware() }.getOrNull()
+
+        // Refine hinted profile if BMAP [1.2] ProductName reveals a more specific model than BT alias
+        val refinedHint = if (!manualOverride && hintProfile.id == BoseDeviceCatalog.ID_GENERIC_BMAP && !productName.isNullOrBlank()) {
+            DeviceProfileResolver.resolveHint(productName)
+        } else {
+            hintProfile
+        }
+
+        val battery = runCatching { getBattery() }.getOrNull()
+
+        // Probe ANC blocks in smart order based on profile
+        var supports3110: Boolean? = null
+        var supports15: Boolean? = null
+        var supports16: Boolean? = null
+        var audioSettings: AudioSettings? = null
+        var cncState: CncState? = null
+        var anrMode: AnrMode? = null
+
+        suspend fun tryProbe3110() {
+            val r = runCatching { request(QcUltra2Codec.buildGetAudioSettings(), timeoutMs = 1400L) }.getOrNull()
+            if (r != null && !r.isError) {
+                audioSettings = QcUltra2Codec.parseAudioSettings(r.payload)
+                supports3110 = audioSettings != null
+            } else if (r != null && isUnsupportedError(r)) {
+                supports3110 = false
+            }
+        }
+
+        suspend fun tryProbe15() {
+            val r = runCatching { request(QcUltra2Codec.buildGetCnc(), timeoutMs = 1400L) }.getOrNull()
+            if (r != null && !r.isError) {
+                cncState = QcUltra2Codec.parseCnc(r.payload)
+                supports15 = cncState != null
+            } else if (r != null && isUnsupportedError(r)) {
+                supports15 = false
+            }
+        }
+
+        suspend fun tryProbe16() {
+            val r = runCatching { request(QcUltra2Codec.buildGetAnr(), timeoutMs = 1400L) }.getOrNull()
+            if (r != null && !r.isError) {
+                anrMode = QcUltra2Codec.parseAnr(r.payload)
+                supports16 = anrMode != null
+            } else if (r != null && isUnsupportedError(r)) {
+                supports16 = false
+            }
+        }
+
+        when (refinedHint.defaultCapabilities.ancControlType) {
+            AncControlType.AUDIO_SETTINGS_31_10 -> {
+                tryProbe3110()
+                if (supports3110 != true && refinedHint.id == BoseDeviceCatalog.ID_GENERIC_BMAP) {
+                    tryProbe15()
+                    if (supports15 != true) tryProbe16()
+                }
+            }
+            AncControlType.CNC_1_5 -> {
+                tryProbe15()
+                if (supports15 != true) {
+                    tryProbe3110()
+                    if (supports3110 != true) tryProbe16()
+                }
+            }
+            AncControlType.ANR_1_6 -> {
+                tryProbe16()
+            }
+            AncControlType.NONE -> {
+                supports3110 = false
+                supports15 = false
+                supports16 = false
+            }
+        }
+
+        // Probe [1.7] 3-band EQ
+        var supportsEq: Boolean? = null
+        var eqSettings: EqSettings? = null
+        val eqResp = runCatching { request(QcUltra2Codec.buildGetEq(), timeoutMs = 1400L) }.getOrNull()
+        if (eqResp != null && !eqResp.isError) {
+            eqSettings = QcUltra2Codec.parseEqSettings(eqResp.payload)
+            supportsEq = eqSettings != null
+        } else if (eqResp != null && isUnsupportedError(eqResp)) {
+            supportsEq = false
+        }
+
+        // Probe [31.3] CurrentMode if needed for generic_bmap
+        var supportsMode313: Boolean? = null
+        if (refinedHint.id == BoseDeviceCatalog.ID_GENERIC_BMAP || refinedHint.defaultCapabilities.supportsCurrentMode) {
+            val mResp = runCatching { request(QcUltra2Codec.buildGetCurrentMode(), timeoutMs = 1200L) }.getOrNull()
+            if (mResp != null && !mResp.isError) {
+                supportsMode313 = true
+            } else if (mResp != null && isUnsupportedError(mResp)) {
+                supportsMode313 = false
+            }
+        }
+
+        val summary = LiveProbeSummary(
+            bmapVersion = bmapVersion,
+            supportsAudioSettings3110 = supports3110,
+            supportsCnc15 = supports15,
+            supportsAnr16 = supports16,
+            supportsCurrentMode313 = supportsMode313,
+            supportsThreeBandEq17 = supportsEq,
+            detectedMultiBattery = battery?.hasEarbudComponents == true
+        )
+
+        val (finalProfile, finalCaps) = DeviceProfileResolver.resolveLiveCapabilities(
+            baseProfile = refinedHint,
+            probe = summary,
+            manualOverride = manualOverride
+        )
+
+        return CapabilityProbeOutcome(
+            profile = finalProfile,
+            capabilities = finalCaps,
+            probeSummary = summary,
+            productName = productName,
+            firmwareVersion = firmware,
+            battery = battery,
+            audioSettings = audioSettings,
+            cncState = cncState,
+            anrMode = anrMode,
+            eqSettings = eqSettings,
+            initNote = initNote
+        )
+    }
+
+    private fun isUnsupportedError(pkt: BmapPacket): Boolean {
+        val code = pkt.errorCode()
+        return code == BmapError.FBLOCK_NOT_SUPP.code || code == BmapError.FUNC_NOT_SUPP.code
     }
 
     suspend fun getFirmware(): String? {
@@ -319,16 +543,72 @@ class BmapClient(
         }
     }
 
-    suspend fun fetchFullSnapshot(): HeadphoneSnapshot {
+    suspend fun fetchFullSnapshot(): HeadphoneSnapshot =
+        fetchSnapshotForCapabilities(BoseDeviceCatalog.QC_ULTRA2.defaultCapabilities)
+
+    suspend fun fetchSnapshotForCapabilities(capabilities: DeviceCapabilities): HeadphoneSnapshot {
         val productName = runCatching { getProductName() }.getOrNull()
         val firmware = runCatching { getFirmware() }.getOrNull()
         val battery = runCatching { getBattery() }.getOrNull()
         val charging = runCatching { getChargingState() }.getOrNull()
-        val currentMode = runCatching { getCurrentMode() }.getOrNull() ?: HeadphoneMode.UNKNOWN
-        val audioSettings = runCatching { getAudioSettings() }.getOrNull() ?: AudioSettings()
-        val eq = runCatching { getEq() }.getOrNull() ?: EqSettings.FLAT
-        val multipoint = runCatching { getMultipoint() }.getOrNull()
-        val sidetone = runCatching { getSidetone() }.getOrNull()
+        val currentMode = if (capabilities.supportsCurrentMode) {
+            runCatching { getCurrentMode() }.getOrNull() ?: HeadphoneMode.UNKNOWN
+        } else {
+            HeadphoneMode.UNKNOWN
+        }
+
+        var audioSettings = AudioSettings()
+        var cncState: CncState? = null
+        var anrMode: AnrMode? = null
+
+        when (capabilities.ancControlType) {
+            AncControlType.AUDIO_SETTINGS_31_10 -> {
+                audioSettings = runCatching { getAudioSettings() }.getOrNull() ?: AudioSettings()
+            }
+            AncControlType.CNC_1_5 -> {
+                cncState = runCatching { getCnc() }.getOrNull()
+                if (cncState != null) {
+                    audioSettings = audioSettings.copy(
+                        cncLevel = cncState.ancLevel,
+                        ancToggle = cncState.ancEnabled,
+                        spatial = SpatialMode.OFF,
+                        autoCnc = false
+                    )
+                }
+            }
+            AncControlType.ANR_1_6 -> {
+                anrMode = runCatching { getAnr() }.getOrNull()
+                if (anrMode != null) {
+                    audioSettings = audioSettings.copy(
+                        cncLevel = UniversalPresetAdapter.anrModeToDisplayAncLevel(anrMode),
+                        windBlock = anrMode == AnrMode.WIND,
+                        spatial = SpatialMode.OFF,
+                        autoCnc = false,
+                        ancToggle = anrMode != AnrMode.OFF
+                    )
+                }
+            }
+            AncControlType.NONE -> {
+                audioSettings = audioSettings.copy(
+                    cncLevel = 0,
+                    windBlock = false,
+                    autoCnc = false,
+                    ancToggle = false
+                )
+            }
+        }
+
+        val eq = if (capabilities.supportsThreeBandEq) {
+            runCatching { getEq() }.getOrNull() ?: EqSettings.FLAT
+        } else {
+            EqSettings.FLAT
+        }
+        val multipoint = if (capabilities.supportsMultipoint) {
+            runCatching { getMultipoint() }.getOrNull()
+        } else null
+        val sidetone = if (capabilities.supportsSidetone) {
+            runCatching { getSidetone() }.getOrNull()
+        } else null
         val activeSource = runCatching { getActiveSource() }.getOrNull()
         val paired = runCatching { getPairedDevices(resolveNames = true) }.getOrNull().orEmpty()
         runCatching { subscribeNotifications() }
@@ -340,6 +620,8 @@ class BmapClient(
             isCharging = charging,
             currentMode = currentMode,
             audioSettings = audioSettings,
+            cncState = cncState,
+            anrMode = anrMode,
             eqSettings = eq,
             multipointEnabled = multipoint,
             sidetone = sidetone,
@@ -349,9 +631,13 @@ class BmapClient(
     }
 
     /**
-     * Probes every BMAP function block specified for QC Ultra 2 HP diagnostics and returns raw HEX + parsed results.
+     * Probes BMAP function blocks for diagnostics and returns raw HEX + parsed results.
+     * When [includeUniversalBlocks] is true, also probes `[0.1]` BMAP version, `[1.5]` CNC, and `[1.6]` ANR.
      */
-    suspend fun runProtocolProbe(nowMs: () -> Long = { System.currentTimeMillis() }): List<ProbeResult> {
+    suspend fun runProtocolProbe(
+        nowMs: () -> Long = { System.currentTimeMillis() },
+        includeUniversalBlocks: Boolean = false
+    ): List<ProbeResult> {
         val results = mutableListOf<ProbeResult>()
 
         suspend fun probeSingle(
@@ -408,8 +694,23 @@ class BmapClient(
             }
         }
 
+        if (includeUniversalBlocks) {
+            probeSingle("[0.1] BmapVersion/Init", QcUltra2Codec.buildGetBmapVersion()) {
+                QcUltra2Codec.parseBmapVersion(it)
+            }
+        }
         probeSingle("[0.5] Firmware", QcUltra2Codec.buildGetFirmware()) { QcUltra2Codec.parseFirmware(it) }
         probeSingle("[1.2] ProductName", QcUltra2Codec.buildGetProductName()) { QcUltra2Codec.parseProductName(it) }
+        if (includeUniversalBlocks) {
+            probeSingle("[1.5] CNC (NC700/QC45/QC23)", QcUltra2Codec.buildGetCnc()) {
+                QcUltra2Codec.parseCnc(it)?.let { c ->
+                    "anc=${c.ancLevel} (step=${c.step}/${c.steps}, enabled=${c.ancEnabled})"
+                } ?: "unparsed(${it.size}B)"
+            }
+            probeSingle("[1.6] ANR (QC35/35II)", QcUltra2Codec.buildGetAnr()) {
+                QcUltra2Codec.parseAnr(it)?.name ?: "null"
+            }
+        }
         probeSingle("[1.7] 3-Band EQ", QcUltra2Codec.buildGetEq()) {
             QcUltra2Codec.parseEqSettings(it)?.formatCompact() ?: "unparsed(${it.size}B)"
         }
@@ -421,7 +722,8 @@ class BmapClient(
         }
         probeSingle("[2.2] Battery", QcUltra2Codec.buildGetBattery()) {
             QcUltra2Codec.parseBattery(it)?.let { b ->
-                "${b.percent}% (components=${b.components.size})"
+                val multi = b.formatEarbudSummary()?.let { s -> " [$s]" } ?: ""
+                "${b.percent}%$multi (components=${b.components.size})"
             } ?: "null"
         }
         probeSingle("[2.3] ChargingState", QcUltra2Codec.buildGetChargingState()) {

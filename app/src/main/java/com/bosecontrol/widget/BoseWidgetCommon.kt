@@ -11,6 +11,8 @@ import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
 import com.bosecontrol.MainActivity
 import com.bosecontrol.R
+import com.bosecontrol.bmap.protocol.AncControlType
+import com.bosecontrol.bmap.protocol.AnrMode
 import com.bosecontrol.bmap.widget.AncBarLogic
 import com.bosecontrol.bmap.widget.AncSlotVisual
 import com.bosecontrol.bmap.widget.WidgetLayoutPolicy
@@ -120,9 +122,13 @@ object BoseWidgetUpdater {
         }
         views.setTextViewText(R.id.txt_device_name, headerTitle)
 
-        val batText = state.batteryPercent?.let {
-            if (state.isCharging) "⚡$it%" else "$it%"
-        } ?: "--%"
+        val batText = when {
+            state.leftBatteryPercent != null && state.rightBatteryPercent != null ->
+                "L${state.leftBatteryPercent} R${state.rightBatteryPercent}"
+            state.batteryPercent != null ->
+                if (state.isCharging) "⚡${state.batteryPercent}%" else "${state.batteryPercent}%"
+            else -> "--%"
+        }
         views.setTextViewText(R.id.txt_battery_status, batText)
         val batTint = if (state.connected && state.batteryPercent != null) {
             ContextCompat.getColor(context, R.color.widget_connected_dot)
@@ -170,45 +176,60 @@ object BoseWidgetUpdater {
             }
         }
 
-        // Row 4: Seamless Continuous Capsule ANC 0..10 Bar
-        bindAncBar(
-            context = context,
-            views = views,
-            ancLevel = state.ancLevel,
-            compactAncLabel = layoutSpec.useCompactAncLabel,
-            requestCodeBase = 3000
-        )
+        // Row 4: Seamless Continuous Capsule ANC 0..10 Bar (adapts for ANR_1_6 / hidden for NONE)
+        val showAncBar = state.ancControlType != AncControlType.NONE
+        views.setViewVisibility(R.id.anc_bar_row, if (showAncBar) View.VISIBLE else View.GONE)
+        if (showAncBar) {
+            bindAncBar(
+                context = context,
+                views = views,
+                ancLevel = state.ancLevel,
+                ancControlType = state.ancControlType,
+                anrMode = state.anrMode,
+                compactAncLabel = layoutSpec.useCompactAncLabel,
+                requestCodeBase = 3000
+            )
+        }
 
-        // Row 5: Adaptive secondary Spatial/Wind quick toggles (ONLY shown when resized to 4x3+)
+        // Row 5: Adaptive secondary Spatial/Wind quick toggles (ONLY shown when resized to 4x3+ AND supported)
+        val showSpatial = state.supportsSpatial
+        val showWind = state.supportsWindBlock && state.ancControlType != AncControlType.ANR_1_6
+        val showRow5 = layoutSpec.showSecondaryToggles && (showSpatial || showWind)
         views.setViewVisibility(
             R.id.widget_secondary_toggles_row,
-            if (layoutSpec.showSecondaryToggles) View.VISIBLE else View.GONE
+            if (showRow5) View.VISIBLE else View.GONE
         )
-        if (layoutSpec.showSecondaryToggles) {
-            val spatialActive = state.spatial.wireValue != 0
-            views.setTextViewText(R.id.btn_toggle_spatial, "몰입 ${state.spatial.shortLabelKo}")
-            views.setInt(
-                R.id.btn_toggle_spatial,
-                "setBackgroundResource",
-                if (spatialActive) R.drawable.widget_chip_active else R.drawable.widget_chip_inactive
-            )
-            views.setTextColor(R.id.btn_toggle_spatial, if (spatialActive) activeText else inactiveText)
-            views.setOnClickPendingIntent(
-                R.id.btn_toggle_spatial,
-                actionPendingIntent(context, BoseActionService.ACTION_CYCLE_SPATIAL, 4001)
-            )
+        if (showRow5) {
+            views.setViewVisibility(R.id.btn_toggle_spatial, if (showSpatial) View.VISIBLE else View.GONE)
+            if (showSpatial) {
+                val spatialActive = state.spatial.wireValue != 0
+                views.setTextViewText(R.id.btn_toggle_spatial, "몰입 ${state.spatial.shortLabelKo}")
+                views.setInt(
+                    R.id.btn_toggle_spatial,
+                    "setBackgroundResource",
+                    if (spatialActive) R.drawable.widget_chip_active else R.drawable.widget_chip_inactive
+                )
+                views.setTextColor(R.id.btn_toggle_spatial, if (spatialActive) activeText else inactiveText)
+                views.setOnClickPendingIntent(
+                    R.id.btn_toggle_spatial,
+                    actionPendingIntent(context, BoseActionService.ACTION_CYCLE_SPATIAL, 4001)
+                )
+            }
 
-            views.setTextViewText(R.id.btn_toggle_wind, if (state.windBlock) "바람 ON" else "바람 OFF")
-            views.setInt(
-                R.id.btn_toggle_wind,
-                "setBackgroundResource",
-                if (state.windBlock) R.drawable.widget_chip_active else R.drawable.widget_chip_inactive
-            )
-            views.setTextColor(R.id.btn_toggle_wind, if (state.windBlock) activeText else inactiveText)
-            views.setOnClickPendingIntent(
-                R.id.btn_toggle_wind,
-                actionPendingIntent(context, BoseActionService.ACTION_TOGGLE_WIND, 4002)
-            )
+            views.setViewVisibility(R.id.btn_toggle_wind, if (showWind) View.VISIBLE else View.GONE)
+            if (showWind) {
+                views.setTextViewText(R.id.btn_toggle_wind, if (state.windBlock) "바람 ON" else "바람 OFF")
+                views.setInt(
+                    R.id.btn_toggle_wind,
+                    "setBackgroundResource",
+                    if (state.windBlock) R.drawable.widget_chip_active else R.drawable.widget_chip_inactive
+                )
+                views.setTextColor(R.id.btn_toggle_wind, if (state.windBlock) activeText else inactiveText)
+                views.setOnClickPendingIntent(
+                    R.id.btn_toggle_wind,
+                    actionPendingIntent(context, BoseActionService.ACTION_TOGGLE_WIND, 4002)
+                )
+            }
         }
 
         manager.updateAppWidget(widgetId, views)
@@ -273,14 +294,20 @@ object BoseWidgetUpdater {
             views.setOnClickPendingIntent(R.id.widget_compact_battery_pill, openAppPendingIntent(context))
         }
 
-        // Seamless Continuous Capsule ANC 0..10 Bar
-        bindAncBar(
-            context = context,
-            views = views,
-            ancLevel = state.ancLevel,
-            compactAncLabel = layoutSpec.useCompactAncLabel,
-            requestCodeBase = 6000
-        )
+        // Seamless Continuous Capsule ANC 0..10 Bar (adapts for ANR_1_6 / hidden for NONE)
+        val showCompactAnc = state.ancControlType != AncControlType.NONE
+        views.setViewVisibility(R.id.anc_bar_row, if (showCompactAnc) View.VISIBLE else View.GONE)
+        if (showCompactAnc) {
+            bindAncBar(
+                context = context,
+                views = views,
+                ancLevel = state.ancLevel,
+                ancControlType = state.ancControlType,
+                anrMode = state.anrMode,
+                compactAncLabel = layoutSpec.useCompactAncLabel,
+                requestCodeBase = 6000
+            )
+        }
 
         manager.updateAppWidget(widgetId, views)
     }
@@ -289,14 +316,18 @@ object BoseWidgetUpdater {
         context: Context,
         views: RemoteViews,
         ancLevel: Int,
+        ancControlType: AncControlType,
+        anrMode: AnrMode,
         compactAncLabel: Boolean,
         requestCodeBase: Int
     ) {
         val clamped = AncBarLogic.clampAnc(ancLevel)
-        views.setTextViewText(
-            R.id.txt_anc_value,
+        val readout = if (ancControlType == AncControlType.ANR_1_6) {
+            if (compactAncLabel) anrMode.shortLabelKo else "ANR ${anrMode.shortLabelKo}"
+        } else {
             WidgetLayoutPolicy.formatWidgetAncValue(clamped, compact = compactAncLabel)
-        )
+        }
+        views.setTextViewText(R.id.txt_anc_value, readout)
         views.setOnClickPendingIntent(R.id.txt_anc_value, openAppPendingIntent(context))
 
         views.setOnClickPendingIntent(

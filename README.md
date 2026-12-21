@@ -1,12 +1,17 @@
-﻿# BoseControl Android (`v0.3.1`)
+﻿# BoseControl Android (`v0.4.0`)
 
-**Bose QuietComfort Ultra Headphones (2nd Gen, QC Ultra 2 HP / `wolverine`, PID `0x4082`)**를 공식 보스 앱·계정·클라우드 없이 로컬 블루투스(BMAP)로 직접 제어하는 개인용 안드로이드 컨트롤러 앱입니다.
+**Bose 헤드폰·이어버드 전 모델(QC Ultra 2 HP `0x4082`, QC Ultra 1/2 Earbuds, Ultra Open, QC Headphones 2023/SC, QC45, NC 700, QC35/35 II 등)**을 공식 보스 앱·계정·클라우드 없이 로컬 블루투스(BMAP)로 직접 제어하는 개인용 안드로이드 컨트롤러 앱입니다.
 
 ## 주요 기능
 
+- **범용 Bose 멀티모델 프로필 & 자동 Capability 프로브 (`v0.4.0`, `aaronsb/bosectl` 카탈로그 기반)**
+  - 9종 데이터 주도 프로필(`qc_ultra2`, `qc_ultra2_earbuds`, `ultra_open`, `qc_prince`, `qc45`, `qc_earbuds`, `nc700`, `qc35`, `generic_bmap`) 자동 감지 + 기기 설정에서 수동 지정 지원
+  - 모델별 RFCOMM 채널 우선순위(Ch 2 ↔ Ch 8) + Bose UUID / SPP / BLE GATT 자동 폴백
+  - 프로토콜 방언 자동 라우팅: `[31.10]` AudioSettings(0~10), `[1.5]` CNC 반전 스텝(NC 700 ANC 토글 포함), `[1.6]` QC35 이산 ANR(강함/약함/바람/끔), `[0.1]` / NC700 `[9.2]` 초기화 시퀀스, 이어버드 다중 컴포넌트 배터리(L/R/케이스) 파싱
+  - 기기 카테고리별 커스텀 실루엣(오버이어 헤드폰 / 인이어 이어버드 / 오픈이어 클립) 및 Capability 기반 UI·위젯·프리셋 자동 적응
 - **이중 전송 계층 (RFCOMM + BLE GATT 자동 전환 / 수동 선택)**
   - `LinkPolicy` (`AUTO` 기본 / `CLASSIC_ONLY` / `LE_ONLY`)
-  - Classic BT 오디오가 현재 기기에 연결된 경우 RFCOMM(Ch 2 리플렉션 → Bose UUID → SPP) 우선, 타 기기(PC 등)에서 재생 중이거나 RFCOMM 실패 시 BLE GATT(`0000febe`, Secure RWN 우선, MTU 247, 세그먼테이션/재조립)로 자동 폴백
+  - Classic BT 오디오가 현재 기기에 연결된 경우 RFCOMM(프로필 권장 Ch 2/8 리플렉션 → Bose UUID → SPP) 우선, 타 기기(PC 등)에서 재생 중이거나 RFCOMM 실패 시 BLE GATT(`0000febe`, Secure RWN 우선, MTU 247, 세그먼테이션/재조립)로 자동 폴백
 - **상황별 1탭 프리셋 6종 + 커스텀 CRUD**
   1. **버스·저주파 완화:** ANC 6 · 바람차단 ON · 몰입 끔 · EQ `-2 / 0 / +1`
   2. **완전 집중:** ANC 10 · 바람차단 OFF · 몰입 끔 · EQ `0 / 0 / 0`

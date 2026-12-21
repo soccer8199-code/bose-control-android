@@ -9,6 +9,7 @@ import com.bosecontrol.BuildConfig
 import com.bosecontrol.audio.EqEngineStatus
 import com.bosecontrol.audio.TenBandEqEngine
 import com.bosecontrol.bluetooth.DualTransportManager
+import com.bosecontrol.bmap.diag.DeviceProfileDiagnostic
 import com.bosecontrol.bmap.diag.DiagnosticFormatter
 import com.bosecontrol.bmap.diag.DiagnosticReport
 import com.bosecontrol.bmap.diag.TenBandEqDiagnostic
@@ -53,7 +54,14 @@ data class HeadphoneUiState(
     val selectedDeviceMac: String? = null,
     val firmwareVersion: String? = null,
     val batteryPercent: Int? = null,
+    val batteryInfo: BatteryInfo? = null,
     val isCharging: Boolean = false,
+    val resolvedProfile: BoseDeviceProfile = BoseDeviceCatalog.QC_ULTRA2,
+    val capabilities: DeviceCapabilities = BoseDeviceCatalog.QC_ULTRA2.defaultCapabilities,
+    val manualProfileOverrideId: String? = null,
+    val anrMode: AnrMode = AnrMode.HIGH,
+    val cncAncEnabled: Boolean = true,
+    val cncSteps: Int = 11,
     val currentMode: HeadphoneMode = HeadphoneMode.UNKNOWN,
     val audioSettings: AudioSettings = AudioSettings(cncLevel = 6),
     val eqSettings: EqSettings = EqSettings.FLAT,
@@ -110,6 +118,12 @@ class BoseControllerRepository private constructor(private val appContext: Conte
     private var confirmedEq: EqSettings? = null
     @Volatile
     private var confirmedMode: HeadphoneMode? = null
+    @Volatile
+    private var confirmedCnc: CncState? = null
+    @Volatile
+    private var confirmedAnr: AnrMode? = null
+    @Volatile
+    private var lastLiveProbeSummary: LiveProbeSummary? = null
 
     private var unsolicitedJob: Job? = null
     private var warmupJob: Job? = null
@@ -163,6 +177,24 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         // Fast primitive-only SharedPreferences reads so app cold start never blocks Main Thread on JSON parsing
         val cached = prefs.loadCachedState()
         val lastEq = prefs.loadLastEq()
+        val manualId = prefs.getManualProfileId()
+        val initialProfile = BoseDeviceCatalog.byId(manualId)
+            ?: BoseDeviceCatalog.byId(cached.profileId)
+            ?: DeviceProfileResolver.resolveHint(cached.deviceName)
+        val initialCaps = initialProfile.defaultCapabilities.copy(
+            ancControlType = cached.ancControlType,
+            supportsSpatial = cached.supportsSpatial,
+            supportsWindBlock = cached.supportsWindBlock
+        )
+        val cachedBatteryInfo = cached.batteryPercent?.let { pct ->
+            BatteryInfo(
+                percent = pct,
+                leftPercent = cached.leftBatteryPercent,
+                rightPercent = cached.rightBatteryPercent,
+                casePercent = cached.caseBatteryPercent,
+                isCharging = cached.isCharging
+            )
+        }
         return HeadphoneUiState(
             connected = false,
             transportKind = cached.transportKind,
@@ -170,7 +202,12 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             deviceName = cached.deviceName,
             selectedDeviceMac = prefs.getSelectedDeviceMac(),
             batteryPercent = cached.batteryPercent,
+            batteryInfo = cachedBatteryInfo,
             isCharging = cached.isCharging,
+            resolvedProfile = initialProfile,
+            capabilities = initialCaps,
+            manualProfileOverrideId = manualId,
+            anrMode = cached.anrMode,
             currentMode = cached.currentMode,
             audioSettings = AudioSettings(
                 cncLevel = cached.ancLevel,
@@ -234,6 +271,39 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         scope.launch { prefs.setSelectedDeviceMac(mac) }
     }
 
+    fun setManualProfileOverride(profileId: String?) {
+        val normalized = profileId?.takeIf { BoseDeviceCatalog.byId(it) != null }
+        val targetProfile = if (normalized != null) {
+            BoseDeviceCatalog.byId(normalized)!!
+        } else {
+            DeviceProfileResolver.resolveHint(_state.value.deviceName)
+        }
+        val targetCaps = targetProfile.defaultCapabilities
+        _state.update { cur ->
+            cur.copy(
+                manualProfileOverrideId = normalized,
+                resolvedProfile = targetProfile,
+                capabilities = targetCaps,
+                statusMessage = if (normalized == null) {
+                    "기기 프로필: 자동 감지 (${targetProfile.shortBadge})"
+                } else {
+                    "기기 프로필 수동 지정: ${targetProfile.shortBadge}"
+                }
+            )
+        }
+        scope.launch {
+            prefs.setManualProfileId(normalized)
+            val client = activeClient
+            if (client != null && activeTransport?.isConnected == true) {
+                runCatching {
+                    val outcome = client.probeCapabilities(targetProfile, manualOverride = normalized != null)
+                    applyProbeOutcome(outcome, _state.value.deviceName)
+                }
+            }
+            syncCachedStateAndWidgetsAsync()
+        }
+    }
+
     fun clearNotices() {
         _state.update { it.copy(warningNotice = null) }
     }
@@ -258,6 +328,7 @@ class BoseControllerRepository private constructor(private val appContext: Conte
     private fun syncCachedStateAndWidgetsNow(busy: Boolean = false, badgeOverride: String? = null) {
         val s = _state.value
         val activePresetName = s.situationPresets.firstOrNull { it.id == s.activePresetId }?.shortName
+        val batInfo = s.batteryInfo
         prefs.saveCachedState(
             CachedWidgetState(
                 connected = s.connected,
@@ -273,7 +344,15 @@ class BoseControllerRepository private constructor(private val appContext: Conte
                 activePresetName = activePresetName,
                 transportKind = s.transportKind,
                 statusBadge = badgeOverride ?: s.statusMessage,
-                isBusy = busy
+                isBusy = busy,
+                profileId = s.resolvedProfile.id,
+                ancControlType = s.capabilities.ancControlType,
+                anrMode = s.anrMode,
+                supportsSpatial = s.capabilities.supportsSpatial,
+                supportsWindBlock = s.capabilities.supportsWindBlock,
+                leftBatteryPercent = batInfo?.leftPercent,
+                rightBatteryPercent = batInfo?.rightPercent,
+                caseBatteryPercent = batInfo?.casePercent
             )
         )
         prefs.saveLastEq(s.eqSettings)
@@ -307,19 +386,31 @@ class BoseControllerRepository private constructor(private val appContext: Conte
                 return@withLock Result.failure(IllegalStateException(msg))
             }
 
-        val targetName = runCatching { target.name }.getOrNull().orEmpty().ifBlank { "Bose QC Ultra 2" }
+        val targetName = runCatching { target.name }.getOrNull().orEmpty().ifBlank { "Bose Device" }
+        val manualProfileId = prefs.getManualProfileId()
+        val hintProfile = DeviceProfileResolver.resolveHint(
+            deviceName = targetName,
+            manualOverrideId = manualProfileId
+        )
         _state.update {
             it.copy(
                 isConnecting = true,
                 deviceName = targetName,
                 selectedDeviceMac = target.address,
-                statusMessage = "연결 중..."
+                resolvedProfile = hintProfile,
+                capabilities = hintProfile.defaultCapabilities,
+                manualProfileOverrideId = manualProfileId,
+                statusMessage = "연결 중 (${hintProfile.shortBadge})..."
             )
         }
         prefs.setSelectedDeviceMac(target.address)
 
         val policy = prefs.getLinkPolicy()
-        val outcome = transportManager.connect(target, policy)
+        val outcome = transportManager.connect(
+            device = target,
+            policy = policy,
+            preferredRfcommChannels = hintProfile.preferredRfcommChannels
+        )
         lastConnectionTraces = outcome.traces
 
         val transport = outcome.transport
@@ -342,43 +433,114 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         activeClient = client
         startUnsolicitedListener(client)
 
-        _state.update { cur ->
-            cur.copy(
-                connected = true,
-                isConnecting = false,
-                transportKind = transport.kind,
-                deviceName = targetName,
-                statusMessage = "${transport.kind.label} 연결됨"
-            )
+        // Run required profile init sequence & live capability probe
+        val probeOutcome = runCatching {
+            client.probeCapabilities(hintProfile, manualOverride = manualProfileId != null)
+        }.getOrNull()
+
+        val resolvedCaps = probeOutcome?.capabilities ?: hintProfile.defaultCapabilities
+        val resolvedProf = probeOutcome?.profile ?: hintProfile
+
+        if (probeOutcome != null) {
+            applyProbeOutcome(probeOutcome, targetName)
+        } else {
+            _state.update { cur ->
+                cur.copy(
+                    connected = true,
+                    isConnecting = false,
+                    transportKind = transport.kind,
+                    deviceName = targetName,
+                    resolvedProfile = resolvedProf,
+                    capabilities = resolvedCaps,
+                    statusMessage = "${resolvedProf.shortBadge} · ${transport.kind.label} 연결됨"
+                )
+            }
         }
 
         if (fetchSnapshotImmediately) {
-            hydrateSnapshot(client, targetName)
+            hydrateSnapshot(client, targetName, resolvedCaps)
         } else {
             // Defer non-urgent metadata queries so user control command runs first with minimum latency
             scope.launch {
                 delay(220L)
                 if (activeClient === client) {
-                    hydrateSnapshot(client, targetName)
+                    hydrateSnapshot(client, targetName, resolvedCaps)
                 }
             }
         }
         Result.success(client)
     }
 
-    private suspend fun hydrateSnapshot(client: BmapClient, fallbackName: String) {
-        val snapshot = runCatching { client.fetchFullSnapshot() }.getOrNull() ?: return
+    private fun applyProbeOutcome(probe: CapabilityProbeOutcome, fallbackName: String) {
+        lastLiveProbeSummary = probe.probeSummary
+        probe.initNote?.let { appendRuntimeNote("Profile init (${probe.profile.id}): $it") }
+        probe.audioSettings?.let { confirmedAudio = it }
+        probe.cncState?.let { confirmedCnc = it }
+        probe.anrMode?.let { confirmedAnr = it }
+        probe.eqSettings?.let { confirmedEq = it }
+
+        val transportKind = activeTransport?.kind ?: TransportKind.NONE
+        _state.update { cur ->
+            val updatedAudio = when {
+                probe.audioSettings != null -> probe.audioSettings!!
+                probe.cncState != null -> cur.audioSettings.copy(
+                    cncLevel = probe.cncState!!.ancLevel,
+                    ancToggle = probe.cncState!!.ancEnabled,
+                    spatial = SpatialMode.OFF,
+                    autoCnc = false
+                )
+                probe.anrMode != null -> cur.audioSettings.copy(
+                    cncLevel = UniversalPresetAdapter.anrModeToDisplayAncLevel(probe.anrMode!!),
+                    windBlock = probe.anrMode == AnrMode.WIND,
+                    spatial = SpatialMode.OFF,
+                    autoCnc = false,
+                    ancToggle = probe.anrMode != AnrMode.OFF
+                )
+                else -> cur.audioSettings
+            }
+            cur.copy(
+                connected = true,
+                isConnecting = false,
+                transportKind = transportKind,
+                deviceName = probe.productName?.takeIf { it.isNotBlank() } ?: fallbackName,
+                firmwareVersion = probe.firmwareVersion ?: cur.firmwareVersion,
+                batteryPercent = probe.battery?.percent ?: cur.batteryPercent,
+                batteryInfo = probe.battery ?: cur.batteryInfo,
+                resolvedProfile = probe.profile,
+                capabilities = probe.capabilities,
+                audioSettings = updatedAudio,
+                anrMode = probe.anrMode ?: cur.anrMode,
+                cncAncEnabled = probe.cncState?.ancEnabled ?: cur.cncAncEnabled,
+                cncSteps = probe.cncState?.steps ?: cur.cncSteps,
+                eqSettings = probe.eqSettings ?: cur.eqSettings,
+                statusMessage = "${probe.profile.shortBadge} · ${transportKind.label} 연결됨"
+            )
+        }
+    }
+
+    private suspend fun hydrateSnapshot(
+        client: BmapClient,
+        fallbackName: String,
+        capabilities: DeviceCapabilities = _state.value.capabilities
+    ) {
+        val snapshot = runCatching { client.fetchSnapshotForCapabilities(capabilities) }.getOrNull() ?: return
         confirmedAudio = snapshot.audioSettings
         confirmedEq = snapshot.eqSettings
         confirmedMode = snapshot.currentMode
+        snapshot.cncState?.let { confirmedCnc = it }
+        snapshot.anrMode?.let { confirmedAnr = it }
         _state.update { cur ->
             cur.copy(
                 deviceName = snapshot.productName?.takeIf { it.isNotBlank() } ?: fallbackName,
                 firmwareVersion = snapshot.firmwareVersion ?: cur.firmwareVersion,
                 batteryPercent = snapshot.battery?.percent ?: cur.batteryPercent,
+                batteryInfo = snapshot.battery ?: cur.batteryInfo,
                 isCharging = snapshot.isCharging ?: cur.isCharging,
                 currentMode = snapshot.currentMode,
                 audioSettings = snapshot.audioSettings,
+                anrMode = snapshot.anrMode ?: cur.anrMode,
+                cncAncEnabled = snapshot.cncState?.ancEnabled ?: cur.cncAncEnabled,
+                cncSteps = snapshot.cncState?.steps ?: cur.cncSteps,
                 eqSettings = snapshot.eqSettings,
                 multipointEnabled = snapshot.multipointEnabled ?: cur.multipointEnabled,
                 sidetone = snapshot.sidetone ?: cur.sidetone,
@@ -403,13 +565,45 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         when {
             pkt.fblock == BmapFblocks.STATUS_FBLOCK && pkt.func == BmapFblocks.BATTERY_FUNC -> {
                 QcUltra2Codec.parseBattery(pkt.payload)?.let { bat ->
-                    _state.update { it.copy(batteryPercent = bat.percent) }
+                    _state.update { it.copy(batteryPercent = bat.percent, batteryInfo = bat) }
                     changed = true
                 }
             }
             pkt.fblock == BmapFblocks.STATUS_FBLOCK && pkt.func == BmapFblocks.CHARGING_STATE_FUNC -> {
                 QcUltra2Codec.parseChargingState(pkt.payload)?.let { chg ->
                     _state.update { it.copy(isCharging = chg) }
+                    changed = true
+                }
+            }
+            pkt.fblock == BmapFblocks.SETTINGS_FBLOCK && pkt.func == BmapFblocks.CNC_FUNC -> {
+                QcUltra2Codec.parseCnc(pkt.payload)?.let { cnc ->
+                    confirmedCnc = cnc
+                    _state.update { cur ->
+                        cur.copy(
+                            cncAncEnabled = cnc.ancEnabled,
+                            cncSteps = cnc.steps,
+                            audioSettings = cur.audioSettings.copy(
+                                cncLevel = cnc.ancLevel,
+                                ancToggle = cnc.ancEnabled
+                            )
+                        )
+                    }
+                    changed = true
+                }
+            }
+            pkt.fblock == BmapFblocks.SETTINGS_FBLOCK && pkt.func == BmapFblocks.ANR_FUNC -> {
+                QcUltra2Codec.parseAnr(pkt.payload)?.let { anr ->
+                    confirmedAnr = anr
+                    _state.update { cur ->
+                        cur.copy(
+                            anrMode = anr,
+                            audioSettings = cur.audioSettings.copy(
+                                cncLevel = UniversalPresetAdapter.anrModeToDisplayAncLevel(anr),
+                                windBlock = anr == AnrMode.WIND,
+                                ancToggle = anr != AnrMode.OFF
+                            )
+                        )
+                    }
                     changed = true
                 }
             }
@@ -462,6 +656,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         confirmedAudio = null
         confirmedEq = null
         confirmedMode = null
+        confirmedCnc = null
+        confirmedAnr = null
         val t = activeTransport
         activeTransport = null
         if (t != null) {
@@ -475,19 +671,26 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         }
         _state.update { it.copy(isBusy = true, statusMessage = "상태 새로고침 중...") }
         return try {
-            val snap = client.fetchFullSnapshot()
+            val caps = _state.value.capabilities
+            val snap = client.fetchSnapshotForCapabilities(caps)
             confirmedAudio = snap.audioSettings
             confirmedEq = snap.eqSettings
             confirmedMode = snap.currentMode
+            snap.cncState?.let { confirmedCnc = it }
+            snap.anrMode?.let { confirmedAnr = it }
             _state.update { cur ->
                 cur.copy(
                     isBusy = false,
                     deviceName = snap.productName?.takeIf { it.isNotBlank() } ?: cur.deviceName,
                     firmwareVersion = snap.firmwareVersion ?: cur.firmwareVersion,
                     batteryPercent = snap.battery?.percent ?: cur.batteryPercent,
+                    batteryInfo = snap.battery ?: cur.batteryInfo,
                     isCharging = snap.isCharging ?: cur.isCharging,
                     currentMode = snap.currentMode,
                     audioSettings = snap.audioSettings,
+                    anrMode = snap.anrMode ?: cur.anrMode,
+                    cncAncEnabled = snap.cncState?.ancEnabled ?: cur.cncAncEnabled,
+                    cncSteps = snap.cncState?.steps ?: cur.cncSteps,
                     eqSettings = snap.eqSettings,
                     multipointEnabled = snap.multipointEnabled,
                     sidetone = snap.sidetone,
@@ -509,24 +712,37 @@ class BoseControllerRepository private constructor(private val appContext: Conte
 
     fun submitSituationPreset(preset: SituationPreset, onFailure: (String) -> Unit = {}) {
         val prev = _state.value
-        val targetAudio = preset.toAudioSettings()
+        val plan = UniversalPresetAdapter.adaptPreset(preset, prev.capabilities, prev.tenBandEnabled)
 
         // 0ms Optimistic UI + immediate linked 10-band DSP application
-        val linkedTenBand = if (prev.tenBandEnabled && !preset.tenBandPresetId.isNullOrBlank()) {
-            prev.tenBandPresets.firstOrNull { it.id == preset.tenBandPresetId }
-        } else null
+        val linkedTenBand = plan.tenBandPresetId?.let { id ->
+            prev.tenBandPresets.firstOrNull { it.id == id }
+        }
         if (linkedTenBand != null) {
             applyTenBandPreset(linkedTenBand)
         }
 
         _state.update { cur ->
+            val optAudio = when (val a = plan.ancAction) {
+                is PresetAncAction.AudioSettings3110 -> a.settings
+                is PresetAncAction.Cnc15 -> cur.audioSettings.copy(cncLevel = a.ancLevel, ancToggle = a.ancEnabled)
+                is PresetAncAction.Anr16 -> cur.audioSettings.copy(
+                    cncLevel = UniversalPresetAdapter.anrModeToDisplayAncLevel(a.anrMode),
+                    windBlock = a.anrMode == AnrMode.WIND,
+                    ancToggle = a.anrMode != AnrMode.OFF
+                )
+                else -> cur.audioSettings
+            }
+            val optAnr = (plan.ancAction as? PresetAncAction.Anr16)?.anrMode ?: cur.anrMode
             cur.copy(
-                audioSettings = targetAudio,
+                audioSettings = optAudio,
+                anrMode = optAnr,
+                cncAncEnabled = (plan.ancAction as? PresetAncAction.Cnc15)?.ancEnabled ?: cur.cncAncEnabled,
                 currentMode = preset.modeHint,
-                eqSettings = preset.eq,
+                eqSettings = plan.threeBandEq ?: cur.eqSettings,
                 activePresetId = preset.id,
                 activeEqPresetId = null,
-                statusMessage = if (linkedTenBand != null) "${preset.name} (+10밴드 ${linkedTenBand.name})" else preset.name
+                statusMessage = if (linkedTenBand != null) "${preset.name} (+10밴드 ${linkedTenBand.name})" else "${preset.name} (${plan.displaySummaryKo})"
             )
         }
         syncCachedStateAndWidgetsAsync(busy = false, badgeOverride = preset.shortName)
@@ -543,12 +759,23 @@ class BoseControllerRepository private constructor(private val appContext: Conte
     fun submitAncLevel(level: Int, debounceMs: Long = 0L, onFailure: (String) -> Unit = {}) {
         val clamped = AncBarLogic.clampAnc(level)
         val prev = _state.value
+        val caps = prev.capabilities
+
+        if (caps.ancControlType == AncControlType.ANR_1_6) {
+            submitAnrMode(UniversalPresetAdapter.mapWidgetAncToAnrMode(clamped), onFailure)
+            return
+        }
+        if (caps.ancControlType == AncControlType.NONE) {
+            return
+        }
+
         val targetAudio = prev.audioSettings.copy(cncLevel = clamped, autoCnc = false, ancToggle = true)
 
         // 0ms Optimistic UI update
         _state.update { cur ->
             cur.copy(
                 audioSettings = targetAudio,
+                cncAncEnabled = true,
                 currentMode = if (clamped == 0) HeadphoneMode.AWARE else HeadphoneMode.CUSTOM,
                 activePresetId = null,
                 statusMessage = AncBarLogic.formatAncBadge(clamped)
@@ -560,6 +787,69 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             val res = executeAncLevelBmap(clamped, targetAudio, prev)
             if (res.isFailure) {
                 onFailure(res.exceptionOrNull()?.message ?: "ANC 조절 실패")
+            }
+        }
+    }
+
+    fun submitAnrMode(mode: AnrMode, onFailure: (String) -> Unit = {}) {
+        val prev = _state.value
+        val displayLvl = UniversalPresetAdapter.anrModeToDisplayAncLevel(mode)
+        _state.update { cur ->
+            cur.copy(
+                anrMode = mode,
+                audioSettings = cur.audioSettings.copy(
+                    cncLevel = displayLvl,
+                    windBlock = mode == AnrMode.WIND,
+                    ancToggle = mode != AnrMode.OFF
+                ),
+                activePresetId = null,
+                statusMessage = "ANR: ${mode.displayNameKo}"
+            )
+        }
+        syncCachedStateAndWidgetsAsync(busy = false, badgeOverride = "ANR ${mode.shortLabelKo}")
+
+        controlCoalescer.submit(Unit) {
+            val res = executeAnrModeBmap(mode, prev)
+            if (res.isFailure) {
+                onFailure(res.exceptionOrNull()?.message ?: "ANR 변경 실패")
+            }
+        }
+    }
+
+    fun submitAncToggle(enabled: Boolean, onFailure: (String) -> Unit = {}) {
+        val prev = _state.value
+        val level = prev.audioSettings.cncLevel
+        _state.update { cur ->
+            cur.copy(
+                cncAncEnabled = enabled,
+                audioSettings = cur.audioSettings.copy(ancToggle = enabled),
+                activePresetId = null,
+                statusMessage = if (enabled) "ANC 켜짐 ($level)" else "ANC 꺼짐"
+            )
+        }
+        syncCachedStateAndWidgetsAsync(busy = false, badgeOverride = if (enabled) "ANC $level" else "ANC OFF")
+
+        controlCoalescer.submit(Unit) {
+            val client = ensureConnected(fetchSnapshotImmediately = false).getOrElse {
+                rollbackAudio(prev, it.message ?: "연결 실패")
+                onFailure(it.message ?: "연결 실패")
+                return@submit
+            }
+            try {
+                val cnc = client.setCnc(level, steps = prev.cncSteps, ancEnabled = enabled).getOrThrow()
+                confirmedCnc = cnc
+                _state.update { cur ->
+                    cur.copy(
+                        cncAncEnabled = cnc.ancEnabled,
+                        audioSettings = cur.audioSettings.copy(cncLevel = cnc.ancLevel, ancToggle = cnc.ancEnabled),
+                        statusMessage = if (cnc.ancEnabled) "ANC 켜짐 (${cnc.ancLevel})" else "ANC 꺼짐"
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                rollbackAudio(prev, "ANC 토글 실패: ${e.message}")
+                onFailure(e.message ?: "ANC 토글 실패")
             }
         }
     }
@@ -682,49 +972,97 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             return Result.failure(it)
         }
 
+        val caps = _state.value.capabilities
+        val plan = UniversalPresetAdapter.adaptPreset(preset, caps, _state.value.tenBandEnabled)
+
         return try {
             var warningNotice: String? = null
-            val targetAudio = preset.toAudioSettings()
-            val finalAudio: AudioSettings
-            val finalMode: HeadphoneMode
+            var finalAudio = _state.value.audioSettings
+            var finalMode = _state.value.currentMode
+            var finalAnr = _state.value.anrMode
+            var finalCncEnabled = _state.value.cncAncEnabled
 
-            if (preset.activeSense) {
-                val res = client.applyActiveSense(enabled = true, baseSettings = targetAudio)
-                finalAudio = res.settings
-                finalMode = res.mode
-                confirmedAudio = finalAudio
-                confirmedMode = finalMode
-                if (res.fallbackTriggered && res.noticeKo != null) {
-                    warningNotice = res.noticeKo
-                    appendRuntimeNote("ActiveSense fallback on preset '${preset.name}': Error ${res.errorCode}")
+            when (val action = plan.ancAction) {
+                is PresetAncAction.AudioSettings3110 -> {
+                    if (action.tryActiveSense) {
+                        val res = client.applyActiveSense(enabled = true, baseSettings = action.settings)
+                        finalAudio = res.settings
+                        finalMode = res.mode
+                        confirmedAudio = finalAudio
+                        confirmedMode = finalMode
+                        if (res.fallbackTriggered && res.noticeKo != null) {
+                            warningNotice = res.noticeKo
+                            appendRuntimeNote("ActiveSense fallback on preset '${preset.name}': Error ${res.errorCode}")
+                        }
+                    } else {
+                        if (caps.supportsCurrentMode && DiffWritePlanner.shouldWriteModeHint(confirmedMode, action.modeHint)) {
+                            runCatching { client.setCurrentMode(action.modeHint) }
+                            confirmedMode = action.modeHint
+                        }
+                        if (DiffWritePlanner.shouldWriteAudioSettings(confirmedAudio, action.settings)) {
+                            val audioRes = writeAudioSettingsWithWindGuard(client, action.settings, caps)
+                            finalAudio = audioRes.first
+                            if (audioRes.second != null) warningNotice = audioRes.second
+                            confirmedAudio = finalAudio
+                        } else {
+                            finalAudio = action.settings.copy(autoCnc = false)
+                        }
+                        finalMode = action.modeHint
+                    }
                 }
-            } else {
-                if (DiffWritePlanner.shouldWriteModeHint(confirmedMode, preset.modeHint)) {
-                    runCatching { client.setCurrentMode(preset.modeHint) }
-                    confirmedMode = preset.modeHint
+                is PresetAncAction.Cnc15 -> {
+                    action.modeHint?.let { hint ->
+                        if (caps.supportsCurrentMode && DiffWritePlanner.shouldWriteModeHint(confirmedMode, hint)) {
+                            runCatching { client.setCurrentMode(hint) }
+                            confirmedMode = hint
+                            finalMode = hint
+                        }
+                    }
+                    val cnc = client.setCnc(action.ancLevel, steps = _state.value.cncSteps, ancEnabled = action.ancEnabled).getOrThrow()
+                    confirmedCnc = cnc
+                    finalCncEnabled = cnc.ancEnabled
+                    finalAudio = finalAudio.copy(cncLevel = cnc.ancLevel, ancToggle = cnc.ancEnabled)
                 }
-                if (DiffWritePlanner.shouldWriteAudioSettings(confirmedAudio, targetAudio)) {
-                    val audioRes = client.setAudioSettingsSafe(targetAudio)
-                    finalAudio = audioRes.getOrElse { targetAudio.copy(autoCnc = false) }
-                    confirmedAudio = finalAudio
-                } else {
-                    finalAudio = targetAudio.copy(autoCnc = false)
+                is PresetAncAction.Anr16 -> {
+                    val anr = if (confirmedAnr != action.anrMode) {
+                        client.setAnr(action.anrMode).getOrThrow().also { confirmedAnr = it }
+                    } else {
+                        action.anrMode
+                    }
+                    finalAnr = anr
+                    finalAudio = finalAudio.copy(
+                        cncLevel = UniversalPresetAdapter.anrModeToDisplayAncLevel(anr),
+                        windBlock = anr == AnrMode.WIND,
+                        ancToggle = anr != AnrMode.OFF
+                    )
                 }
-                finalMode = preset.modeHint
+                is PresetAncAction.ModeOnly313 -> {
+                    if (confirmedMode != action.mode) {
+                        runCatching { client.setCurrentMode(action.mode) }
+                        confirmedMode = action.mode
+                    }
+                    finalMode = action.mode
+                }
+                PresetAncAction.None -> Unit
             }
 
-            // Diff-only 3-band EQ writes (0..3 packets instead of always 3!)
-            val diffBands = DiffWritePlanner.planEqBandsToWrite(confirmedEq, preset.eq)
-            val eqRes = client.setEqBands(diffBands, preset.eq)
-            val finalEq = eqRes.getOrElse { preset.eq }
-            if (eqRes.isSuccess) {
-                confirmedEq = finalEq
+            // Diff-only 3-band EQ writes ONLY when device supports [1.7]
+            val finalEq = if (plan.threeBandEq != null) {
+                val diffBands = DiffWritePlanner.planEqBandsToWrite(confirmedEq, plan.threeBandEq!!)
+                val eqRes = client.setEqBands(diffBands, plan.threeBandEq!!)
+                eqRes.getOrElse { plan.threeBandEq!! }.also {
+                    if (eqRes.isSuccess) confirmedEq = it
+                }
+            } else {
+                _state.value.eqSettings
             }
 
             _state.update { cur ->
                 cur.copy(
                     isBusy = false,
                     audioSettings = finalAudio,
+                    anrMode = finalAnr,
+                    cncAncEnabled = finalCncEnabled,
                     currentMode = finalMode,
                     eqSettings = finalEq,
                     activePresetId = preset.id,
@@ -741,14 +1079,94 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         }
     }
 
+    /**
+     * Writes `[31.10]` AudioSettings; on models where Wind Block may be rejected by firmware
+     * (e.g., QC Ultra Earbuds), retries cleanly with `windBlock = false` instead of failing.
+     */
+    private suspend fun writeAudioSettingsWithWindGuard(
+        client: BmapClient,
+        target: AudioSettings,
+        caps: DeviceCapabilities
+    ): Pair<AudioSettings, String?> {
+        val firstTry = client.setAudioSettingsSafe(target)
+        if (firstTry.isSuccess) return firstTry.getOrThrow() to null
+        if (caps.windBlockMayReject && target.windBlock) {
+            val fallbackTarget = target.copy(windBlock = false)
+            val retry = client.setAudioSettingsSafe(fallbackTarget)
+            if (retry.isSuccess) {
+                appendRuntimeNote("Wind Block rejected on ${ _state.value.resolvedProfile.id }; retried safely with windBlock=false")
+                return retry.getOrThrow() to "이 기기 펌웨어가 바람 차단 설정을 거부해 바람 차단 OFF로 안전 적용했습니다."
+            }
+        }
+        throw firstTry.exceptionOrNull() ?: IllegalStateException("AudioSettings 쓰기 실패")
+    }
+
     suspend fun setAncLevel(level: Int): Result<Unit> {
         val clamped = AncBarLogic.clampAnc(level)
         val prev = _state.value
+        if (prev.capabilities.ancControlType == AncControlType.ANR_1_6) {
+            return setAnrMode(UniversalPresetAdapter.mapWidgetAncToAnrMode(clamped))
+        }
+        if (prev.capabilities.ancControlType == AncControlType.NONE) {
+            return Result.success(Unit)
+        }
         val target = prev.audioSettings.copy(cncLevel = clamped, autoCnc = false, ancToggle = true)
-        _state.update { it.copy(audioSettings = target, activePresetId = null) }
+        _state.update { it.copy(audioSettings = target, cncAncEnabled = true, activePresetId = null) }
         val res = executeAncLevelBmap(clamped, target, prev)
         syncCachedStateAndWidgetsNow(busy = false, badgeOverride = if (res.isSuccess) "ANC $clamped" else "ANC 오류")
         return res
+    }
+
+    suspend fun setAnrMode(mode: AnrMode): Result<Unit> {
+        val prev = _state.value
+        val displayLvl = UniversalPresetAdapter.anrModeToDisplayAncLevel(mode)
+        _state.update { cur ->
+            cur.copy(
+                anrMode = mode,
+                audioSettings = cur.audioSettings.copy(
+                    cncLevel = displayLvl,
+                    windBlock = mode == AnrMode.WIND,
+                    ancToggle = mode != AnrMode.OFF
+                ),
+                activePresetId = null
+            )
+        }
+        val res = executeAnrModeBmap(mode, prev)
+        syncCachedStateAndWidgetsNow(busy = false, badgeOverride = if (res.isSuccess) "ANR ${mode.shortLabelKo}" else "ANR 오류")
+        return res
+    }
+
+    private suspend fun executeAnrModeBmap(mode: AnrMode, rollbackSnap: HeadphoneUiState): Result<Unit> {
+        val client = ensureConnected(fetchSnapshotImmediately = false).getOrElse {
+            rollbackAudio(rollbackSnap, it.message ?: "연결 실패")
+            return Result.failure(it)
+        }
+        return try {
+            val applied = if (confirmedAnr != mode) {
+                client.setAnr(mode).getOrThrow().also { confirmedAnr = it }
+            } else {
+                mode
+            }
+            val displayLvl = UniversalPresetAdapter.anrModeToDisplayAncLevel(applied)
+            _state.update { cur ->
+                cur.copy(
+                    isBusy = false,
+                    anrMode = applied,
+                    audioSettings = cur.audioSettings.copy(
+                        cncLevel = displayLvl,
+                        windBlock = applied == AnrMode.WIND,
+                        ancToggle = applied != AnrMode.OFF
+                    ),
+                    statusMessage = "ANR: ${applied.displayNameKo}"
+                )
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            rollbackAudio(rollbackSnap, "ANR 변경 실패: ${e.message}")
+            Result.failure(e)
+        }
     }
 
     private suspend fun executeAncLevelBmap(
@@ -760,19 +1178,42 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             rollbackAudio(rollbackSnap, it.message ?: "연결 실패")
             return Result.failure(it)
         }
+        val caps = _state.value.capabilities
         return try {
-            val res = if (DiffWritePlanner.shouldWriteAudioSettings(confirmedAudio, target)) {
-                client.setAudioSettingsSafe(target).getOrThrow().also { confirmedAudio = it }
-            } else {
-                target
-            }
-            _state.update {
-                it.copy(
-                    isBusy = false,
-                    audioSettings = res,
-                    currentMode = if (clamped == 0) HeadphoneMode.AWARE else HeadphoneMode.CUSTOM,
-                    statusMessage = AncBarLogic.formatAncBadge(res.cncLevel)
-                )
+            when (caps.ancControlType) {
+                AncControlType.CNC_1_5 -> {
+                    val cnc = client.setCnc(clamped, steps = _state.value.cncSteps, ancEnabled = true).getOrThrow()
+                    confirmedCnc = cnc
+                    _state.update { cur ->
+                        cur.copy(
+                            isBusy = false,
+                            cncAncEnabled = cnc.ancEnabled,
+                            audioSettings = cur.audioSettings.copy(cncLevel = cnc.ancLevel, ancToggle = cnc.ancEnabled),
+                            currentMode = if (cnc.ancLevel == 0) HeadphoneMode.AWARE else HeadphoneMode.CUSTOM,
+                            statusMessage = AncBarLogic.formatAncBadge(cnc.ancLevel)
+                        )
+                    }
+                }
+                AncControlType.ANR_1_6 -> {
+                    val mode = UniversalPresetAdapter.mapWidgetAncToAnrMode(clamped)
+                    return executeAnrModeBmap(mode, rollbackSnap)
+                }
+                AncControlType.NONE -> Unit
+                AncControlType.AUDIO_SETTINGS_31_10 -> {
+                    val res = if (DiffWritePlanner.shouldWriteAudioSettings(confirmedAudio, target)) {
+                        writeAudioSettingsWithWindGuard(client, target, caps).first.also { confirmedAudio = it }
+                    } else {
+                        target
+                    }
+                    _state.update {
+                        it.copy(
+                            isBusy = false,
+                            audioSettings = res,
+                            currentMode = if (clamped == 0) HeadphoneMode.AWARE else HeadphoneMode.CUSTOM,
+                            statusMessage = AncBarLogic.formatAncBadge(res.cncLevel)
+                        )
+                    }
+                }
             }
             Result.success(Unit)
         } catch (e: CancellationException) {
@@ -810,13 +1251,24 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             rollbackAudio(rollbackSnap, it.message ?: "연결 실패")
             return Result.failure(it)
         }
+        val caps = _state.value.capabilities
         return try {
+            if (caps.ancControlType == AncControlType.NONE && caps.supportsSpatial && caps.supportsCurrentMode) {
+                val mode = if (target.spatial != SpatialMode.OFF) HeadphoneMode.IMMERSION else HeadphoneMode.QUIET
+                runCatching { client.setCurrentMode(mode) }
+                confirmedMode = mode
+                _state.update { it.copy(isBusy = false, audioSettings = target, currentMode = mode, statusMessage = successStatus) }
+                return Result.success(Unit)
+            }
+            var notice: String? = null
             val res = if (DiffWritePlanner.shouldWriteAudioSettings(confirmedAudio, target)) {
-                client.setAudioSettingsSafe(target).getOrThrow().also { confirmedAudio = it }
+                val guarded = writeAudioSettingsWithWindGuard(client, target, caps)
+                notice = guarded.second
+                guarded.first.also { confirmedAudio = it }
             } else {
                 target
             }
-            _state.update { it.copy(isBusy = false, audioSettings = res, statusMessage = successStatus) }
+            _state.update { it.copy(isBusy = false, audioSettings = res, statusMessage = successStatus, warningNotice = notice ?: it.warningNotice) }
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -886,6 +1338,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             cur.copy(
                 isBusy = false,
                 audioSettings = prev.audioSettings,
+                anrMode = prev.anrMode,
+                cncAncEnabled = prev.cncAncEnabled,
                 currentMode = prev.currentMode,
                 eqSettings = prev.eqSettings,
                 activePresetId = prev.activePresetId,
@@ -901,6 +1355,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             cur.copy(
                 isBusy = false,
                 audioSettings = prev.audioSettings,
+                anrMode = prev.anrMode,
+                cncAncEnabled = prev.cncAncEnabled,
                 currentMode = prev.currentMode,
                 activePresetId = prev.activePresetId,
                 statusMessage = errorMsg
@@ -1237,7 +1693,7 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         val connectRes = ensureConnected(forceReconnect = false, fetchSnapshotImmediately = false)
         val client = connectRes.getOrNull()
         val probes = if (client != null) {
-            runCatching { client.runProtocolProbe() }.getOrElse { emptyList() }
+            runCatching { client.runProtocolProbe(includeUniversalBlocks = true) }.getOrElse { emptyList() }
         } else {
             emptyList()
         }
@@ -1258,6 +1714,26 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             engineStatus = curState.tenBandEngineStatus.diagnosticSummary()
         )
 
+        val winningTrace = lastConnectionTraces.lastOrNull { it.success && it.transport != TransportKind.NONE }
+        val transportDetail = winningTrace?.let { "${it.transport.label} / ${it.method}" }
+            ?: (activeTransport?.kind?.label ?: "Not connected")
+        val liveSummary = lastLiveProbeSummary
+        val probeSummaryStr = if (liveSummary != null) {
+            "v0.1=${liveSummary.bmapVersion ?: "n/a"}, 31.10=${liveSummary.supportsAudioSettings3110}, 1.5=${liveSummary.supportsCnc15}, 1.6=${liveSummary.supportsAnr16}, 1.7=${liveSummary.supportsThreeBandEq17}, 31.3=${liveSummary.supportsCurrentMode313}, multiBat=${liveSummary.detectedMultiBattery}"
+        } else {
+            "not probed yet"
+        }
+        val profileDiag = DeviceProfileDiagnostic(
+            profileId = curState.resolvedProfile.id,
+            profileName = curState.resolvedProfile.displayName,
+            category = curState.resolvedProfile.category.name,
+            overrideMode = curState.manualProfileOverrideId?.let { "MANUAL ($it)" } ?: "AUTO",
+            transportDetail = transportDetail,
+            initSequence = curState.resolvedProfile.initSequence.label,
+            capabilityMatrix = curState.capabilities.compactMatrix(),
+            probeSummary = probeSummaryStr
+        )
+
         val report = DiagnosticReport(
             generatedAtIso = isoFormatter.format(Date()),
             appVersionName = BuildConfig.VERSION_NAME,
@@ -1275,7 +1751,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             connectionTraces = lastConnectionTraces,
             probeResults = probes,
             notes = _state.value.runtimeNotes + listOfNotNull(connectRes.exceptionOrNull()?.message),
-            tenBandEqDiag = tenBandDiag
+            tenBandEqDiag = tenBandDiag,
+            deviceProfileDiag = profileDiag
         )
 
         val formatted = DiagnosticFormatter.formatMasked(report)

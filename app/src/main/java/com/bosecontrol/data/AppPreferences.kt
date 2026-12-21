@@ -11,7 +11,10 @@ import com.bosecontrol.bmap.preset.TenBandEqPreset
 import com.bosecontrol.bmap.preset.TenBandEqSettings
 import com.bosecontrol.bmap.preset.TenBandEqSpec
 import com.bosecontrol.bmap.preset.TenBandPresetCodec
+import com.bosecontrol.bmap.protocol.AncControlType
+import com.bosecontrol.bmap.protocol.AnrMode
 import com.bosecontrol.bmap.protocol.AudioSettings
+import com.bosecontrol.bmap.protocol.BoseDeviceCatalog
 import com.bosecontrol.bmap.protocol.EqSettings
 import com.bosecontrol.bmap.protocol.HeadphoneMode
 import com.bosecontrol.bmap.protocol.SpatialMode
@@ -32,7 +35,15 @@ data class CachedWidgetState(
     val activePresetName: String?,
     val transportKind: TransportKind,
     val statusBadge: String?,
-    val isBusy: Boolean
+    val isBusy: Boolean,
+    val profileId: String = BoseDeviceCatalog.ID_QC_ULTRA2,
+    val ancControlType: AncControlType = AncControlType.AUDIO_SETTINGS_31_10,
+    val anrMode: AnrMode = AnrMode.HIGH,
+    val supportsSpatial: Boolean = true,
+    val supportsWindBlock: Boolean = true,
+    val leftBatteryPercent: Int? = null,
+    val rightBatteryPercent: Int? = null,
+    val caseBatteryPercent: Int? = null
 )
 
 class AppPreferences(context: Context) {
@@ -77,6 +88,12 @@ class AppPreferences(context: Context) {
         prefs.edit().putString(KEY_LINK_POLICY, policy.name).apply()
     }
 
+    fun getManualProfileId(): String? = prefs.getString(KEY_MANUAL_PROFILE_ID, null)?.takeIf { it.isNotBlank() }
+
+    fun setManualProfileId(profileId: String?) {
+        prefs.edit().putString(KEY_MANUAL_PROFILE_ID, profileId).apply()
+    }
+
     fun saveCachedState(state: CachedWidgetState) {
         prefs.edit()
             .putBoolean(KEY_LAST_CONNECTED, state.connected)
@@ -93,11 +110,22 @@ class AppPreferences(context: Context) {
             .putString(KEY_LAST_TRANSPORT, state.transportKind.name)
             .putString(KEY_LAST_STATUS_BADGE, state.statusBadge)
             .putBoolean(KEY_LAST_BUSY, state.isBusy)
+            .putString(KEY_LAST_PROFILE_ID, state.profileId)
+            .putString(KEY_LAST_ANC_TYPE, state.ancControlType.name)
+            .putString(KEY_LAST_ANR_MODE, state.anrMode.name)
+            .putBoolean(KEY_LAST_SUPPORTS_SPATIAL, state.supportsSpatial)
+            .putBoolean(KEY_LAST_SUPPORTS_WIND, state.supportsWindBlock)
+            .putInt(KEY_LAST_BAT_LEFT, state.leftBatteryPercent ?: -1)
+            .putInt(KEY_LAST_BAT_RIGHT, state.rightBatteryPercent ?: -1)
+            .putInt(KEY_LAST_BAT_CASE, state.caseBatteryPercent ?: -1)
             .apply()
     }
 
     fun loadCachedState(): CachedWidgetState {
         val bat = prefs.getInt(KEY_LAST_BATTERY, -1)
+        val batL = prefs.getInt(KEY_LAST_BAT_LEFT, -1)
+        val batR = prefs.getInt(KEY_LAST_BAT_RIGHT, -1)
+        val batC = prefs.getInt(KEY_LAST_BAT_CASE, -1)
         val spatial = runCatching {
             SpatialMode.valueOf(prefs.getString(KEY_LAST_SPATIAL, SpatialMode.OFF.name)!!)
         }.getOrDefault(SpatialMode.OFF)
@@ -107,6 +135,12 @@ class AppPreferences(context: Context) {
         val transport = runCatching {
             TransportKind.valueOf(prefs.getString(KEY_LAST_TRANSPORT, TransportKind.NONE.name)!!)
         }.getOrDefault(TransportKind.NONE)
+        val ancType = runCatching {
+            AncControlType.valueOf(prefs.getString(KEY_LAST_ANC_TYPE, AncControlType.AUDIO_SETTINGS_31_10.name)!!)
+        }.getOrDefault(AncControlType.AUDIO_SETTINGS_31_10)
+        val anrMode = runCatching {
+            AnrMode.valueOf(prefs.getString(KEY_LAST_ANR_MODE, AnrMode.HIGH.name)!!)
+        }.getOrDefault(AnrMode.HIGH)
 
         return CachedWidgetState(
             connected = prefs.getBoolean(KEY_LAST_CONNECTED, false),
@@ -122,7 +156,15 @@ class AppPreferences(context: Context) {
             activePresetName = prefs.getString(KEY_LAST_PRESET_NAME, null),
             transportKind = transport,
             statusBadge = prefs.getString(KEY_LAST_STATUS_BADGE, null),
-            isBusy = prefs.getBoolean(KEY_LAST_BUSY, false)
+            isBusy = prefs.getBoolean(KEY_LAST_BUSY, false),
+            profileId = prefs.getString(KEY_LAST_PROFILE_ID, BoseDeviceCatalog.ID_QC_ULTRA2) ?: BoseDeviceCatalog.ID_QC_ULTRA2,
+            ancControlType = ancType,
+            anrMode = anrMode,
+            supportsSpatial = prefs.getBoolean(KEY_LAST_SUPPORTS_SPATIAL, true),
+            supportsWindBlock = prefs.getBoolean(KEY_LAST_SUPPORTS_WIND, true),
+            leftBatteryPercent = if (batL in 0..100) batL else null,
+            rightBatteryPercent = if (batR in 0..100) batR else null,
+            caseBatteryPercent = if (batC in 0..100) batC else null
         )
     }
 
@@ -199,6 +241,7 @@ class AppPreferences(context: Context) {
         private const val KEY_EQ_PRESETS = "eq_presets_json"
         private const val KEY_SELECTED_MAC = "selected_mac"
         private const val KEY_LINK_POLICY = "link_policy"
+        private const val KEY_MANUAL_PROFILE_ID = "manual_profile_id"
 
         private const val KEY_LAST_CONNECTED = "last_connected"
         private const val KEY_LAST_DEVICE_NAME = "last_device_name"
@@ -214,6 +257,14 @@ class AppPreferences(context: Context) {
         private const val KEY_LAST_TRANSPORT = "last_transport"
         private const val KEY_LAST_STATUS_BADGE = "last_status_badge"
         private const val KEY_LAST_BUSY = "last_busy"
+        private const val KEY_LAST_PROFILE_ID = "last_profile_id"
+        private const val KEY_LAST_ANC_TYPE = "last_anc_type"
+        private const val KEY_LAST_ANR_MODE = "last_anr_mode"
+        private const val KEY_LAST_SUPPORTS_SPATIAL = "last_supports_spatial"
+        private const val KEY_LAST_SUPPORTS_WIND = "last_supports_wind"
+        private const val KEY_LAST_BAT_LEFT = "last_bat_left"
+        private const val KEY_LAST_BAT_RIGHT = "last_bat_right"
+        private const val KEY_LAST_BAT_CASE = "last_bat_case"
         private const val KEY_LAST_EQ_BASS = "last_eq_bass"
         private const val KEY_LAST_EQ_MID = "last_eq_mid"
         private const val KEY_LAST_EQ_TREBLE = "last_eq_treble"

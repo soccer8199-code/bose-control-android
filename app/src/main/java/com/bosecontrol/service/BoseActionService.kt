@@ -12,6 +12,8 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.bosecontrol.R
+import com.bosecontrol.bmap.protocol.AncControlType
+import com.bosecontrol.bmap.protocol.AnrMode
 import com.bosecontrol.bmap.widget.AncBarLogic
 import com.bosecontrol.data.BoseControllerRepository
 import com.bosecontrol.tile.BoseQuickTileService
@@ -150,9 +152,17 @@ class BoseActionService : Service() {
                 }
                 ACTION_STEP_ANC -> {
                     val delta = intent.getIntExtra(EXTRA_ANC_DELTA, 0)
-                    val cur = repo.state.value.audioSettings.cncLevel
-                    val target = if (delta >= 0) AncBarLogic.stepUp(cur, delta) else AncBarLogic.stepDown(cur, -delta)
-                    repo.setAncLevel(target)
+                    val curState = repo.state.value
+                    if (curState.capabilities.ancControlType == AncControlType.ANR_1_6) {
+                        val order = listOf(AnrMode.OFF, AnrMode.LOW, AnrMode.WIND, AnrMode.HIGH)
+                        val idx = order.indexOf(curState.anrMode).coerceAtLeast(0)
+                        val nextMode = order[(idx + if (delta >= 0) 1 else -1).coerceIn(0, order.lastIndex)]
+                        repo.setAnrMode(nextMode)
+                    } else {
+                        val cur = curState.audioSettings.cncLevel
+                        val target = if (delta >= 0) AncBarLogic.stepUp(cur, delta) else AncBarLogic.stepDown(cur, -delta)
+                        repo.setAncLevel(target)
+                    }
                 }
                 ACTION_CYCLE_SPATIAL -> {
                     val cur = repo.state.value.audioSettings.spatial

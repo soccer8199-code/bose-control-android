@@ -78,6 +78,35 @@ data class AudioSettings(
     fun clamped(): AudioSettings = copy(cncLevel = cncLevel.coerceIn(0, 10))
 }
 
+/**
+ * [1.5] Controlled Noise Cancellation (CNC) state used by NC 700, QC45, QC Headphones 2023/SC, QC Earbuds Gen 1.
+ * Wire step is inverted: step=0 is maximum ANC (10), step=(steps-1) is minimum ANC (0).
+ */
+data class CncState(
+    val steps: Int = 11,
+    val step: Int = 0,
+    val ancLevel: Int = 10,
+    val ancEnabled: Boolean = true,
+    val flags: Int = 1
+)
+
+/**
+ * [1.6] Discrete ANR mode used by QC35 and QC35 II.
+ */
+enum class AnrMode(val wireByte: Byte, val displayNameKo: String, val shortLabelKo: String) {
+    OFF(0x00, "끔 (Off)", "끔"),
+    HIGH(0x01, "강함 (High)", "강함"),
+    WIND(0x02, "바람 (Wind)", "바람"),
+    LOW(0x03, "약함 (Low)", "약함");
+
+    companion object {
+        val displayOrder: List<AnrMode> = listOf(HIGH, LOW, WIND, OFF)
+
+        fun fromWire(value: Int): AnrMode =
+            entries.firstOrNull { (it.wireByte.toInt() and 0xFF) == (value and 0xFF) } ?: OFF
+    }
+}
+
 data class BatteryComponent(
     val componentId: Int,
     val percent: Int,
@@ -86,8 +115,31 @@ data class BatteryComponent(
 
 data class BatteryInfo(
     val percent: Int,
-    val components: List<BatteryComponent> = emptyList()
-)
+    val components: List<BatteryComponent> = emptyList(),
+    val leftPercent: Int? = null,
+    val rightPercent: Int? = null,
+    val casePercent: Int? = null,
+    val isCharging: Boolean? = null
+) {
+    val hasEarbudComponents: Boolean
+        get() = leftPercent != null || rightPercent != null || casePercent != null
+
+    fun formatEarbudSummary(): String? {
+        if (!hasEarbudComponents) return null
+        val parts = mutableListOf<String>()
+        leftPercent?.let { parts.add("L $it%") }
+        rightPercent?.let { parts.add("R $it%") }
+        casePercent?.let { parts.add("케이스 $it%") }
+        return parts.joinToString(" · ")
+    }
+
+    companion object {
+        const val COMP_RIGHT = 0x01
+        const val COMP_LEFT = 0x02
+        const val COMP_CASE = 0x03
+        const val COMP_COMBINED = 0x04
+    }
+}
 
 data class SidetoneState(
     val persist: Int = 1,
@@ -123,6 +175,14 @@ data class ModeConfigItem(
 
 object QcUltra2Codec {
 
+    // [0.1] BMAP Version / Init (required for QC35, optional for QC45/generic)
+    fun buildGetBmapVersion(): BmapPacket =
+        BmapPacket(BmapFblocks.PRODUCT_INFO_FBLOCK, BmapFblocks.INIT_VERSION_FUNC, BmapOp.GET)
+
+    fun parseBmapVersion(payload: ByteArray): String =
+        payload.takeWhile { it.toInt() != 0 }.toByteArray().toString(Charsets.US_ASCII).trim()
+            .ifEmpty { BmapCodec.toHex(payload) }
+
     fun buildGetFirmware(): BmapPacket =
         BmapPacket(BmapFblocks.PRODUCT_INFO_FBLOCK, BmapFblocks.FIRMWARE_FUNC, BmapOp.GET)
 
@@ -137,6 +197,90 @@ object QcUltra2Codec {
         val bytes = if (payload.size > 1) payload.copyOfRange(1, payload.size) else payload
         return bytes.takeWhile { it.toInt() != 0 }.toByteArray().toString(Charsets.UTF_8).trim()
     }
+
+    // [1.5] CNC (Controlled Noise Cancellation — NC700, QC45, QC 2023/SC, QC Earbuds Gen 1)
+    fun buildGetCnc(): BmapPacket =
+        BmapPacket(BmapFblocks.SETTINGS_FBLOCK, BmapFblocks.CNC_FUNC, BmapOp.GET)
+
+    fun ancLevelToCncStep(ancLevel: Int, steps: Int = 11): Int {
+        val safeSteps = steps.coerceAtLeast(2)
+        val maxStep = safeSteps - 1
+        return (maxStep - ancLevel.coerceIn(0, maxStep)).coerceIn(0, maxStep)
+    }
+
+    fun cncStepToAncLevel(step: Int, steps: Int = 11): Int {
+        val safeSteps = steps.coerceAtLeast(2)
+        val maxStep = safeSteps - 1
+        return (maxStep - step).coerceIn(0, 10)
+    }
+
+    fun buildSetCnc(ancLevel: Int, steps: Int = 11, ancEnabled: Boolean = true): BmapPacket {
+        val step = ancLevelToCncStep(ancLevel, steps)
+        return BmapPacket(
+            fblock = BmapFblocks.SETTINGS_FBLOCK,
+            func = BmapFblocks.CNC_FUNC,
+            op = BmapOp.SETGET,
+            payload = byteArrayOf(step.toByte(), if (ancEnabled) 1 else 0)
+        )
+    }
+
+    /**
+     * Parses `[1.5]` CNC response:
+     * - 3-byte format (GET / STATUS): `[steps, step, flags]` (e.g. `0b 00 01` -> 11 steps, step 0 -> ANC 10, enabled=true)
+     * - 2-byte format (SETGET echo on some models): `[step, enabled]` (defaults to 11 steps)
+     */
+    fun parseCnc(payload: ByteArray): CncState? {
+        if (payload.size < 2) return null
+        return if (payload.size >= 3) {
+            val steps = (payload[0].toInt() and 0xFF).coerceIn(2, 11)
+            val step = (payload[1].toInt() and 0xFF).coerceIn(0, steps - 1)
+            val flags = payload[2].toInt() and 0xFF
+            val level = cncStepToAncLevel(step, steps)
+            CncState(
+                steps = steps,
+                step = step,
+                ancLevel = level,
+                ancEnabled = (flags and 0x01) != 0,
+                flags = flags
+            )
+        } else {
+            val step = (payload[0].toInt() and 0xFF).coerceIn(0, 10)
+            val flags = payload[1].toInt() and 0xFF
+            CncState(
+                steps = 11,
+                step = step,
+                ancLevel = cncStepToAncLevel(step, 11),
+                ancEnabled = (flags and 0x01) != 0,
+                flags = flags
+            )
+        }
+    }
+
+    // [1.6] Discrete ANR (QC35 / QC35 II)
+    fun buildGetAnr(): BmapPacket =
+        BmapPacket(BmapFblocks.SETTINGS_FBLOCK, BmapFblocks.ANR_FUNC, BmapOp.GET)
+
+    fun buildSetAnr(mode: AnrMode): BmapPacket =
+        BmapPacket(
+            fblock = BmapFblocks.SETTINGS_FBLOCK,
+            func = BmapFblocks.ANR_FUNC,
+            op = BmapOp.SETGET,
+            payload = byteArrayOf(mode.wireByte)
+        )
+
+    fun parseAnr(payload: ByteArray): AnrMode? {
+        if (payload.isEmpty()) return null
+        return AnrMode.fromWire(payload[0].toInt() and 0xFF)
+    }
+
+    // [9.2] NC700 mandatory notification subscription init
+    fun buildNc700InitNotifications(): BmapPacket =
+        BmapPacket(
+            fblock = BmapFblocks.NOTIFICATIONS_FBLOCK,
+            func = BmapFblocks.NOTIFICATION_BY_FBLOCK_FUNC,
+            op = BmapOp.SETGET,
+            payload = BmapFblocks.NC700_INIT_NOTIFY_PAYLOAD.copyOf()
+        )
 
     // [1.7] 3-Band EQ
     fun buildGetEq(): BmapPacket =
@@ -228,16 +372,57 @@ object QcUltra2Codec {
         }
     }
 
-    // [2.2] Battery (supports single-byte & multi-component 4-byte records defensively)
+    // [2.2] Battery (supports single-byte & multi-component 4-byte records including Bose earbud [level, 0xFF, 0xFF, compId])
     fun buildGetBattery(): BmapPacket =
         BmapPacket(BmapFblocks.STATUS_FBLOCK, BmapFblocks.BATTERY_FUNC, BmapOp.GET)
 
     fun parseBattery(payload: ByteArray): BatteryInfo? {
         if (payload.isEmpty()) return null
 
-        // Multi-component 4-byte records heuristic:
-        // e.g. [componentId (0..3), percent (0..100), flags, reserved] repeated
+        // Format A: Bose earbud multi-component 4-byte repeating records:
+        // [level (0..100 or 0xFF=N/A), 0xFF, 0xFF, componentId (0x01=Right, 0x02=Left, 0x03=Case, 0x04=Combined)]
         if (payload.size >= 4 && payload.size % 4 == 0) {
+            val isBoseEarbudMultiFormat = (0 until payload.size step 4).all { idx ->
+                val b1 = payload[idx + 1].toInt() and 0xFF
+                val b2 = payload[idx + 2].toInt() and 0xFF
+                val compId = payload[idx + 3].toInt() and 0xFF
+                b1 == 0xFF && b2 == 0xFF && compId in 1..4
+            }
+            if (isBoseEarbudMultiFormat) {
+                val comps = mutableListOf<BatteryComponent>()
+                var rightPct: Int? = null
+                var leftPct: Int? = null
+                var casePct: Int? = null
+                var combinedPct: Int? = null
+                var i = 0
+                while (i + 4 <= payload.size) {
+                    val rawLvl = payload[i].toInt() and 0xFF
+                    val compId = payload[i + 3].toInt() and 0xFF
+                    if (rawLvl in 0..100) {
+                        comps.add(BatteryComponent(componentId = compId, percent = rawLvl, flags = 0))
+                        when (compId) {
+                            BatteryInfo.COMP_RIGHT -> rightPct = rawLvl
+                            BatteryInfo.COMP_LEFT -> leftPct = rawLvl
+                            BatteryInfo.COMP_CASE -> casePct = rawLvl
+                            BatteryInfo.COMP_COMBINED -> combinedPct = rawLvl
+                        }
+                    }
+                    i += 4
+                }
+                val primary = combinedPct
+                    ?: listOfNotNull(leftPct, rightPct).minOrNull()
+                    ?: casePct
+                    ?: return null
+                return BatteryInfo(
+                    percent = primary,
+                    components = comps,
+                    leftPercent = leftPct,
+                    rightPercent = rightPct,
+                    casePercent = casePct
+                )
+            }
+
+            // Format B: Legacy component records [componentId (0..3), percent (0..100), flags, reserved]
             val firstByte = payload[0].toInt() and 0xFF
             val secondByte = payload[1].toInt() and 0xFF
             val looksLikeComponentRecords =

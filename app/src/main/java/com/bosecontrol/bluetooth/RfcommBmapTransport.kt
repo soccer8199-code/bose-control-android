@@ -206,23 +206,38 @@ class RfcommBmapTransport private constructor(
         private const val GREETING_IDLE_EXIT_MS = 30L
 
         @SuppressLint("MissingPermission")
-        suspend fun connect(device: BluetoothDevice): Pair<RfcommBmapTransport?, List<ConnectionAttemptTrace>> =
+        suspend fun connect(
+            device: BluetoothDevice,
+            preferredChannels: List<Int> = listOf(
+                BmapFblocks.BOSE_RFCOMM_CHANNEL,
+                BmapFblocks.BOSE_RFCOMM_CHANNEL_LEGACY
+            )
+        ): Pair<RfcommBmapTransport?, List<ConnectionAttemptTrace>> =
             withContext(Dispatchers.IO) {
                 val traces = mutableListOf<ConnectionAttemptTrace>()
+                val distinctChannels = preferredChannels.distinct()
+                    .ifEmpty { listOf(BmapFblocks.BOSE_RFCOMM_CHANNEL, BmapFblocks.BOSE_RFCOMM_CHANNEL_LEGACY) }
 
-                val attempts: List<Pair<String, () -> BluetoothSocket>> = listOf(
-                    "createInsecureRfcommSocket(${BmapFblocks.BOSE_RFCOMM_CHANNEL}) [reflection]" to {
-                        val method = BluetoothDevice::class.java.getMethod(
-                            "createInsecureRfcommSocket",
-                            Int::class.javaPrimitiveType
-                        )
-                        method.invoke(device, BmapFblocks.BOSE_RFCOMM_CHANNEL) as BluetoothSocket
-                    },
+                val attempts = mutableListOf<Pair<String, () -> BluetoothSocket>>()
+                for (channel in distinctChannels) {
+                    attempts.add(
+                        "createInsecureRfcommSocket($channel) [reflection]" to {
+                            val method = BluetoothDevice::class.java.getMethod(
+                                "createInsecureRfcommSocket",
+                                Int::class.javaPrimitiveType
+                            )
+                            method.invoke(device, channel) as BluetoothSocket
+                        }
+                    )
+                }
+                attempts.add(
                     "createInsecureRfcommSocketToServiceRecord(Bose UUID)" to {
                         device.createInsecureRfcommSocketToServiceRecord(
                             UUID.fromString(BmapFblocks.BOSE_RFCOMM_UUID)
                         )
-                    },
+                    }
+                )
+                attempts.add(
                     "createInsecureRfcommSocketToServiceRecord(Standard SPP)" to {
                         device.createInsecureRfcommSocketToServiceRecord(
                             UUID.fromString(BmapFblocks.STANDARD_SPP_UUID)

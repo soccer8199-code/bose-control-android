@@ -39,9 +39,13 @@ import com.bosecontrol.bmap.diag.PrivacyMasker
 import com.bosecontrol.bmap.preset.EqPreset
 import com.bosecontrol.bmap.preset.SituationPreset
 import com.bosecontrol.bmap.preset.TenBandEqPreset
+import com.bosecontrol.bmap.protocol.AncControlType
+import com.bosecontrol.bmap.protocol.AnrMode
+import com.bosecontrol.bmap.protocol.BoseDeviceCatalog
 import com.bosecontrol.bmap.protocol.EqCurveMath
 import com.bosecontrol.bmap.protocol.EqSettings
 import com.bosecontrol.bmap.protocol.SpatialMode
+import com.bosecontrol.bmap.protocol.UniversalPresetAdapter
 import com.bosecontrol.bmap.transport.LinkPolicy
 import com.bosecontrol.bmap.transport.TransportKind
 import com.bosecontrol.bmap.update.ReleaseMetadata
@@ -85,6 +89,13 @@ fun BoseControlApp(
     var showDevicePickerSheet by remember { mutableStateOf(false) }
     var showUpdateSheet by remember { mutableStateOf(false) }
 
+    // Automatically default to Android 10-band precision EQ on devices without [1.7] 3-band EQ (e.g. QC35 / QC35 II)
+    LaunchedEffect(state.capabilities.supportsThreeBandEq) {
+        if (!state.capabilities.supportsThreeBandEq) {
+            eqPanelMode = EqPanelMode.PRECISION_10_BAND
+        }
+    }
+
     LaunchedEffect(hasBluetoothPermission) {
         if (hasBluetoothPermission) {
             repository.refreshBondedDevices()
@@ -103,6 +114,7 @@ fun BoseControlApp(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 OneUiAiryHeader(
+                    profileBadge = state.resolvedProfile.shortBadge,
                     isBusy = state.isBusy || state.isConnecting,
                     connected = state.connected,
                     updateState = updateState,
@@ -186,6 +198,16 @@ fun BoseControlApp(
                                         scope.launch { snackbarHostState.showSnackbar(err) }
                                     }
                                 },
+                                onAnrSelect = { mode ->
+                                    repository.submitAnrMode(mode) { err ->
+                                        scope.launch { snackbarHostState.showSnackbar(err) }
+                                    }
+                                },
+                                onAncToggle = { on ->
+                                    repository.submitAncToggle(on) { err ->
+                                        scope.launch { snackbarHostState.showSnackbar(err) }
+                                    }
+                                },
                                 onSpatialSelect = { mode ->
                                     repository.submitSpatialMode(mode) { err ->
                                         scope.launch { snackbarHostState.showSnackbar(err) }
@@ -263,6 +285,7 @@ fun BoseControlApp(
                                     repository.refreshBondedDevices()
                                     showDevicePickerSheet = true
                                 },
+                                onProfileOverrideChange = { repository.setManualProfileOverride(it) },
                                 onLinkPolicyChange = { repository.setLinkPolicy(it) },
                                 onMultipointChange = { on -> scope.launch { repository.setMultipoint(on) } },
                                 onSidetoneChange = { lvl -> scope.launch { repository.setSidetone(lvl) } },
@@ -317,6 +340,16 @@ fun BoseControlApp(
                                     state = state,
                                     onAncCommit = { lvl ->
                                         repository.submitAncLevel(lvl) { err ->
+                                            scope.launch { snackbarHostState.showSnackbar(err) }
+                                        }
+                                    },
+                                    onAnrSelect = { mode ->
+                                        repository.submitAnrMode(mode) { err ->
+                                            scope.launch { snackbarHostState.showSnackbar(err) }
+                                        }
+                                    },
+                                    onAncToggle = { on ->
+                                        repository.submitAncToggle(on) { err ->
                                             scope.launch { snackbarHostState.showSnackbar(err) }
                                         }
                                     },
@@ -393,6 +426,7 @@ fun BoseControlApp(
                                         repository.refreshBondedDevices()
                                         showDevicePickerSheet = true
                                     },
+                                    onProfileOverrideChange = { repository.setManualProfileOverride(it) },
                                     onLinkPolicyChange = { repository.setLinkPolicy(it) },
                                     onMultipointChange = { on -> scope.launch { repository.setMultipoint(on) } },
                                     onSidetoneChange = { lvl -> scope.launch { repository.setSidetone(lvl) } },
@@ -525,6 +559,7 @@ fun BoseControlApp(
 
 @Composable
 private fun OneUiAiryHeader(
+    profileBadge: String,
     isBusy: Boolean,
     connected: Boolean,
     updateState: UpdateUiState,
@@ -549,9 +584,11 @@ private fun OneUiAiryHeader(
                 maxLines = 1
             )
             Text(
-                text = "QC Ultra 2 · v${BuildConfig.VERSION_NAME}",
+                text = "$profileBadge · v${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.labelSmall.tabular(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
 
@@ -754,8 +791,9 @@ private fun HeroDeviceCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                // Custom Bose QC Ultra 2 silhouette
-                HeadphoneSilhouetteCanvas(
+                // Adaptive custom Bose silhouette (Over-Ear Headphones / In-Ear Earbuds / Open-Ear Cuffs)
+                BoseDeviceSilhouetteCanvas(
+                    category = state.resolvedProfile.category,
                     connected = state.connected,
                     ancLevel = state.audioSettings.cncLevel,
                     modifier = Modifier.size(84.dp)
@@ -765,13 +803,32 @@ private fun HeroDeviceCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = state.deviceName,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = state.deviceName,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
+                        ) {
+                            Text(
+                                text = state.resolvedProfile.shortBadge,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
 
                     // Connection status badge
                     Row(
@@ -847,6 +904,25 @@ private fun HeroDeviceCard(
                             }
                         }
                     }
+
+                    // Multi-component earbud battery breakdown (L / R / Case)
+                    val batInfo = state.batteryInfo
+                    if (batInfo != null && batInfo.hasEarbudComponents) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            batInfo.leftPercent?.let { l ->
+                                EarbudBatteryMiniPill("L $l%")
+                            }
+                            batInfo.rightPercent?.let { r ->
+                                EarbudBatteryMiniPill("R $r%")
+                            }
+                            batInfo.casePercent?.let { c ->
+                                EarbudBatteryMiniPill("케이스 $c%")
+                            }
+                        }
+                    }
                 }
             }
 
@@ -881,7 +957,7 @@ private fun HeroDeviceCard(
                     ) {
                         Icon(Icons.Rounded.BluetoothConnected, contentDescription = null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (state.isConnecting) "연결 중..." else "헤드폰 연결")
+                        Text(if (state.isConnecting) "연결 중..." else "Bose 기기 연결")
                     }
                     FilledTonalButton(
                         onClick = onOpenDevicePicker,
@@ -906,108 +982,178 @@ private fun HeroDeviceCard(
 }
 
 /**
- * Focal Point #1: Tactile One UI 7 Capsule ANC Slider (0..10) + Spatial Segmented Pill + Wind/ActiveSense.
+ * Focal Point #1: Capability-adaptive ANC/ANR + Spatial + Wind/ActiveSense Card.
+ * - Continuous ANC (0..10): One UI 7 50dp capsule slider ([31.10] or [1.5] CNC) + optional NC700 ANC toggle.
+ * - Discrete ANR (QC35 / QC35 II): One UI 4-segment pill (강함 | 약함 | 바람 | 끔).
+ * - ANC NONE (Ultra Open): Hides ANC section cleanly and focuses on Spatial Audio when supported.
  */
 @Composable
 private fun AncAndSpatialControlCard(
     state: HeadphoneUiState,
     onAncCommit: (Int) -> Unit,
+    onAnrSelect: (AnrMode) -> Unit,
+    onAncToggle: (Boolean) -> Unit,
     onSpatialSelect: (SpatialMode) -> Unit,
     onWindToggle: (Boolean) -> Unit,
     onActiveSenseToggle: (Boolean) -> Unit
 ) {
+    val caps = state.capabilities
+    val showAncSection = caps.supportsAnyAnc
+    val showSpatialSection = caps.supportsSpatial
+    val showWindToggle = caps.supportsWindBlock && !caps.supportsDiscreteAnr
+    val showActiveSenseToggle = caps.supportsActiveSense
+
+    if (!showAncSection && !showSpatialSection && !showWindToggle && !showActiveSenseToggle) {
+        return
+    }
+
     var previewAnc by remember(state.audioSettings.cncLevel) {
         mutableIntStateOf(state.audioSettings.cncLevel)
     }
     val activePresetName = state.situationPresets
         .firstOrNull { it.id == state.activePresetId }?.name
         ?: when {
+            caps.supportsDiscreteAnr -> "ANR · ${state.anrMode.displayNameKo}"
             previewAnc == 0 -> "외부 투명 (Aware)"
             previewAnc == 10 -> "최대 노이즈 캔슬링"
             else -> "노이즈 캔슬링"
         }
 
     OneUiGroupedCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "노이즈 캔슬링",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+        if (showAncSection) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (caps.supportsDiscreteAnr) "노이즈 캔슬링 (ANR)" else "노이즈 캔슬링",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Text(
+                        text = activePresetName,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                if (caps.supportsContinuousAnc) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Text(
+                            text = if (caps.supportsAncToggle && !state.cncAncEnabled) "OFF" else "$previewAnc",
+                            style = MaterialTheme.typography.headlineMedium.tabular(),
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.alignByBaseline()
+                        )
+                        if (!caps.supportsAncToggle || state.cncAncEnabled) {
+                            Text(
+                                text = " / 10",
+                                style = MaterialTheme.typography.labelLarge.tabular(),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.alignByBaseline()
+                            )
+                        }
+                    }
+                } else if (caps.supportsDiscreteAnr) {
+                    Text(
+                        text = state.anrMode.shortLabelKo,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+
+            if (caps.supportsContinuousAnc) {
+                OneUiAncCapsuleSlider(
+                    level = state.audioSettings.cncLevel,
+                    onPreviewChanged = { previewAnc = it },
+                    onLevelCommitted = { lvl ->
+                        previewAnc = lvl
+                        onAncCommit(lvl)
+                    },
+                    height = 50.dp
                 )
-                Text(
-                    text = activePresetName,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            } else if (caps.supportsDiscreteAnr) {
+                OneUiAnrSegmentedPill(
+                    selected = state.anrMode,
+                    onSelect = onAnrSelect
                 )
             }
 
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text(
-                    text = "$previewAnc",
-                    style = MaterialTheme.typography.headlineMedium.tabular(),
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.alignByBaseline()
-                )
-                Text(
-                    text = " / 10",
-                    style = MaterialTheme.typography.labelLarge.tabular(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.alignByBaseline()
+            if (caps.supportsAncToggle) {
+                OneUiTogglePill(
+                    title = "ANC 전원 (NC 700)",
+                    subtitle = if (state.cncAncEnabled) "켜짐" else "꺼짐",
+                    checked = state.cncAncEnabled,
+                    icon = Icons.Rounded.NoiseControlOff,
+                    onCheckedChange = onAncToggle,
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
 
-        OneUiAncCapsuleSlider(
-            level = state.audioSettings.cncLevel,
-            onPreviewChanged = { previewAnc = it },
-            onLevelCommitted = { lvl ->
-                previewAnc = lvl
-                onAncCommit(lvl)
-            },
-            height = 50.dp
-        )
+        if (showSpatialSection) {
+            if (showAncSection) Spacer(Modifier.height(2.dp))
+            Text(
+                text = "몰입 오디오",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OneUiSpatialSegmentedPill(
+                selected = state.audioSettings.spatial,
+                onSelect = onSpatialSelect
+            )
+        }
 
-        Spacer(Modifier.height(2.dp))
+        if (showWindToggle || showActiveSenseToggle) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (showWindToggle) {
+                    OneUiTogglePill(
+                        title = "바람 차단",
+                        subtitle = "저주파·바람 완화",
+                        checked = state.audioSettings.windBlock,
+                        icon = Icons.Rounded.Air,
+                        onCheckedChange = onWindToggle,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (showActiveSenseToggle) {
+                    OneUiTogglePill(
+                        title = "ActiveSense",
+                        subtitle = "Aware 안전 전환",
+                        checked = state.audioSettings.autoCnc,
+                        icon = Icons.Rounded.Hearing,
+                        onCheckedChange = onActiveSenseToggle,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+    }
+}
 
+@Composable
+private fun EarbudBatteryMiniPill(text: String) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)
+    ) {
         Text(
-            text = "몰입 오디오",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            text = text,
+            style = MaterialTheme.typography.labelSmall.tabular(),
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
         )
-        OneUiSpatialSegmentedPill(
-            selected = state.audioSettings.spatial,
-            onSelect = onSpatialSelect
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            OneUiTogglePill(
-                title = "바람 차단",
-                subtitle = "저주파·바람 완화",
-                checked = state.audioSettings.windBlock,
-                icon = Icons.Rounded.Air,
-                onCheckedChange = onWindToggle,
-                modifier = Modifier.weight(1f)
-            )
-            OneUiTogglePill(
-                title = "ActiveSense",
-                subtitle = "Aware 안전 전환",
-                checked = state.audioSettings.autoCnc,
-                icon = Icons.Rounded.Hearing,
-                onCheckedChange = onActiveSenseToggle,
-                modifier = Modifier.weight(1f)
-            )
-        }
     }
 }
 
@@ -1069,6 +1215,7 @@ private fun SituationPresetsSection(
                 rowItems.forEach { preset ->
                     SituationSquircleTile(
                         preset = preset,
+                        metadataSummary = UniversalPresetAdapter.formatPresetMetadataSummary(preset, state.capabilities),
                         isActive = state.activePresetId == preset.id,
                         onClick = { onApply(preset) },
                         onOverwrite = { onOverwriteCurrent(preset.id) },
@@ -1088,6 +1235,7 @@ private fun SituationPresetsSection(
 @Composable
 private fun SituationSquircleTile(
     preset: SituationPreset,
+    metadataSummary: String,
     isActive: Boolean,
     onClick: () -> Unit,
     onOverwrite: () -> Unit,
@@ -1123,16 +1271,6 @@ private fun SituationSquircleTile(
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "presetIconTint_${preset.id}"
     )
-
-    val metadataSummary = buildString {
-        append("ANC ${preset.ancLevel}")
-        when {
-            preset.activeSense -> append(" · 투명")
-            preset.spatial != SpatialMode.OFF -> append(" · ${preset.spatial.shortLabelKo}")
-            preset.windBlock -> append(" · 바람")
-            else -> append(" · 원음")
-        }
-    }
 
     Surface(
         shape = RoundedCornerShape(OneUiTokens.TileCorner),
@@ -1311,13 +1449,31 @@ private fun SoundEqSection(
             }
         }
 
-        OneUiEqModeSegmentedSwitch(
-            selected = eqPanelMode,
-            tenBandActive = state.tenBandEnabled,
-            onSelect = onEqPanelModeChange
-        )
+        val supportsThreeBand = state.capabilities.supportsThreeBandEq
+        val effectiveMode = if (supportsThreeBand) eqPanelMode else EqPanelMode.PRECISION_10_BAND
 
-        if (eqPanelMode == EqPanelMode.PRECISION_10_BAND) {
+        if (supportsThreeBand) {
+            OneUiEqModeSegmentedSwitch(
+                selected = effectiveMode,
+                tenBandActive = state.tenBandEnabled,
+                onSelect = onEqPanelModeChange
+            )
+        } else {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = "${state.resolvedProfile.shortBadge} 모델은 내장 3밴드 EQ를 지원하지 않아 Android 10밴드 정밀 EQ를 기본 사용합니다.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                )
+            }
+        }
+
+        if (effectiveMode == EqPanelMode.PRECISION_10_BAND) {
             TenBandPrecisionEqPanel(
                 enabled = state.tenBandEnabled,
                 autoPreamp = state.tenBandAutoPreamp,
@@ -1492,6 +1648,7 @@ private fun SoundEqSection(
 private fun DeviceSettingsGroupedSection(
     state: HeadphoneUiState,
     onOpenDevicePicker: () -> Unit,
+    onProfileOverrideChange: (String?) -> Unit,
     onLinkPolicyChange: (LinkPolicy) -> Unit,
     onMultipointChange: (Boolean) -> Unit,
     onSidetoneChange: (Int) -> Unit,
@@ -1514,7 +1671,7 @@ private fun DeviceSettingsGroupedSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("연결 대상 헤드폰", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text("연결 대상 Bose 기기", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                     Text(
                         text = state.deviceName + (state.selectedDeviceMac?.let { " · ${PrivacyMasker.maskMac(it)}" } ?: ""),
                         style = MaterialTheme.typography.bodySmall.tabular(),
@@ -1524,6 +1681,70 @@ private fun DeviceSettingsGroupedSection(
                 FilledTonalButton(onClick = onOpenDevicePicker, shape = CircleShape) {
                     Text("변경")
                 }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            // Universal Bose Device Profile selector (Auto-detect or Manual override)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("기기 프로필", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text(
+                        text = if (state.manualProfileOverrideId == null) {
+                            "자동 · ${state.resolvedProfile.shortBadge}"
+                        } else {
+                            "수동 · ${state.resolvedProfile.shortBadge}"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    item(key = "profile_auto") {
+                        val isAuto = state.manualProfileOverrideId == null
+                        Surface(
+                            onClick = { onProfileOverrideChange(null) },
+                            shape = CircleShape,
+                            color = if (isAuto) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                            contentColor = if (isAuto) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        ) {
+                            Text(
+                                text = "자동 감지",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (isAuto) FontWeight.Bold else FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                    items(BoseDeviceCatalog.allProfiles, key = { it.id }) { prof ->
+                        val active = state.manualProfileOverrideId == prof.id
+                        Surface(
+                            onClick = { onProfileOverrideChange(prof.id) },
+                            shape = CircleShape,
+                            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
+                            contentColor = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
+                        ) {
+                            Text(
+                                text = prof.shortBadge,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+                Text(
+                    text = "${state.capabilities.ancControlType.labelKo} · RFCOMM Ch.${state.resolvedProfile.preferredRfcommChannels.joinToString("/")} · ${state.capabilities.batteryLayout.labelKo}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -1676,7 +1897,7 @@ private fun DiagnosticsGroupedSection(
         OneUiGroupedCard {
             Text("1탭 BMAP 진단 로거", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(
-                "RFCOMM/BLE 연결 트레이스와 QC Ultra 2 전체 BMAP 블록([0.5]~[31.10]) 원문 HEX를 프로브합니다. MAC 주소와 시리얼은 자동 마스킹됩니다.",
+                "기기 프로필·Capability, RFCOMM(Ch2/Ch8)/BLE 연결 트레이스, 범용 BMAP 블록([0.1]~[31.10]) 원문 HEX를 프로브합니다. MAC 주소와 시리얼은 자동 마스킹됩니다.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

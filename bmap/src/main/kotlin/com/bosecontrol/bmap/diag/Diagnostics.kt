@@ -93,6 +93,17 @@ data class TenBandEqDiagnostic(
     val engineStatus: String
 )
 
+data class DeviceProfileDiagnostic(
+    val profileId: String,
+    val profileName: String,
+    val category: String,
+    val overrideMode: String,
+    val transportDetail: String,
+    val initSequence: String,
+    val capabilityMatrix: String,
+    val probeSummary: String
+)
+
 data class DiagnosticReport(
     val generatedAtIso: String,
     val appVersionName: String,
@@ -110,7 +121,8 @@ data class DiagnosticReport(
     val connectionTraces: List<ConnectionAttemptTrace>,
     val probeResults: List<ProbeResult>,
     val notes: List<String> = emptyList(),
-    val tenBandEqDiag: TenBandEqDiagnostic? = null
+    val tenBandEqDiag: TenBandEqDiagnostic? = null,
+    val deviceProfileDiag: DeviceProfileDiagnostic? = null
 )
 
 object DiagnosticFormatter {
@@ -138,6 +150,15 @@ object DiagnosticFormatter {
             sb.appendLine("  Selected target: ${report.selectedDeviceName ?: "Unknown"} [${PrivacyMasker.maskMac(report.selectedDeviceMac)}]")
         }
         sb.appendLine()
+
+        report.deviceProfileDiag?.let { prof ->
+            sb.appendLine("--- Device Profile & Capabilities ---")
+            sb.appendLine("  Profile: ${prof.profileName} (${prof.profileId}) | Category: ${prof.category} | Mode: ${prof.overrideMode}")
+            sb.appendLine("  Transport/Channel: ${prof.transportDetail} | Init: ${prof.initSequence}")
+            sb.appendLine("  Capabilities: ${prof.capabilityMatrix}")
+            sb.appendLine("  Live Probe: ${prof.probeSummary}")
+            sb.appendLine()
+        }
 
         sb.appendLine("--- Connection Traces ---")
         if (report.connectionTraces.isEmpty()) {

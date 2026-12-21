@@ -11,6 +11,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
 import com.bosecontrol.bmap.diag.BondedDeviceSummary
+import com.bosecontrol.bmap.protocol.BmapFblocks
+import com.bosecontrol.bmap.protocol.DeviceProfileResolver
 import com.bosecontrol.bmap.transport.BmapTransport
 import com.bosecontrol.bmap.transport.ConnectionAttemptTrace
 import com.bosecontrol.bmap.transport.LinkPolicy
@@ -130,7 +132,14 @@ class DualTransportManager(private val context: Context) {
      * - LE_ONLY: BLE GATT only.
      */
     @SuppressLint("MissingPermission")
-    suspend fun connect(device: BluetoothDevice, policy: LinkPolicy): ConnectOutcome {
+    suspend fun connect(
+        device: BluetoothDevice,
+        policy: LinkPolicy,
+        preferredRfcommChannels: List<Int> = listOf(
+            BmapFblocks.BOSE_RFCOMM_CHANNEL,
+            BmapFblocks.BOSE_RFCOMM_CHANNEL_LEGACY
+        )
+    ): ConnectOutcome {
         if (!hasBluetoothPermissions()) {
             return ConnectOutcome(null, emptyList(), "블루투스 연결 권한(BLUETOOTH_CONNECT)이 필요합니다.")
         }
@@ -153,9 +162,9 @@ class DualTransportManager(private val context: Context) {
                         success = true,
                         elapsedMs = 0L,
                         detail = if (classicLocal) {
-                            "Classic audio connected locally -> RFCOMM first, BLE fallback"
+                            "Classic audio connected locally -> RFCOMM (${preferredRfcommChannels.joinToString("->")}) first, BLE fallback"
                         } else {
-                            "Classic audio NOT active locally -> BLE GATT first (non-intrusive), RFCOMM fallback"
+                            "Classic audio NOT active locally -> BLE GATT first (non-intrusive), RFCOMM (${preferredRfcommChannels.joinToString("->")}) fallback"
                         }
                     )
                 )
@@ -170,7 +179,7 @@ class DualTransportManager(private val context: Context) {
         for (kind in order) {
             when (kind) {
                 TransportKind.RFCOMM -> {
-                    val (transport, traces) = RfcommBmapTransport.connect(device)
+                    val (transport, traces) = RfcommBmapTransport.connect(device, preferredRfcommChannels)
                     allTraces.addAll(traces)
                     if (transport != null) {
                         return ConnectOutcome(transport, allTraces)
@@ -190,27 +199,12 @@ class DualTransportManager(private val context: Context) {
         return ConnectOutcome(
             transport = null,
             traces = allTraces,
-            errorMessage = "헤드폰 연결 실패 (${policy.labelKo}). 전원이 켜져 있고 블루투스 페어링되어 있는지 확인하세요."
+            errorMessage = "Bose 기기 연결 실패 (${policy.labelKo}). 전원이 켜져 있고 블루투스 페어링되어 있는지 확인하세요."
         )
     }
 
     companion object {
-        private val BOSE_OUI_PREFIXES = setOf(
-            "04:52:C7", "08:DF:1F", "2C:41:A1", "4C:87:5D",
-            "60:AB:D2", "78:2B:64", "C8:7B:23", "E4:58:BC"
-        )
-
-        fun isBoseCandidate(name: String, mac: String): Boolean {
-            val upperName = name.uppercase()
-            if (upperName.contains("BOSE") ||
-                upperName.contains("QC ULTRA") ||
-                upperName.contains("QUIETCOMFORT") ||
-                upperName.contains("WOLVERINE")
-            ) {
-                return true
-            }
-            val oui = mac.uppercase().take(8)
-            return oui in BOSE_OUI_PREFIXES
-        }
+        fun isBoseCandidate(name: String, mac: String): Boolean =
+            DeviceProfileResolver.isBoseCandidate(name, mac)
     }
 }

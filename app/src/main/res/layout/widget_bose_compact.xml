@@ -108,6 +108,7 @@
 
     <!-- Row 2: Seamless Continuous One UI 7 Capsule ANC Bar (0..10) -->
     <LinearLayout
+        android:id="@+id/anc_bar_row"
         android:layout_width="match_parent"
         android:layout_height="28dp"
         android:gravity="center_vertical"

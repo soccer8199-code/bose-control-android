@@ -36,12 +36,200 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.bosecontrol.bmap.protocol.AnrMode
+import com.bosecontrol.bmap.protocol.DeviceCategory
 import com.bosecontrol.bmap.protocol.EqCurveMath
 import com.bosecontrol.bmap.protocol.EqSettings
 import com.bosecontrol.bmap.protocol.SpatialMode
 import com.bosecontrol.bmap.widget.AncBarLogic
 import com.bosecontrol.ui.theme.OneUiTokens
 import com.bosecontrol.ui.theme.tabular
+
+/**
+ * Adaptive Bose device silhouette that switches cleanly between Over-Ear Headphones,
+ * In-Ear Earbuds (QC Ultra Earbuds / Earbuds II / Gen 1), and Open-Ear Cuffs (Ultra Open).
+ */
+@Composable
+fun BoseDeviceSilhouetteCanvas(
+    category: DeviceCategory,
+    connected: Boolean,
+    ancLevel: Int,
+    modifier: Modifier = Modifier
+) {
+    when (category) {
+        DeviceCategory.HEADPHONES -> HeadphoneSilhouetteCanvas(connected, ancLevel, modifier)
+        DeviceCategory.EARBUDS -> EarbudsSilhouetteCanvas(connected, ancLevel, modifier)
+        DeviceCategory.OPEN_EAR -> OpenEarSilhouetteCanvas(connected, modifier)
+    }
+}
+
+/**
+ * Custom Bose QC Ultra Earbuds twin contoured silhouette drawn cleanly on Canvas.
+ */
+@Composable
+fun EarbudsSilhouetteCanvas(
+    connected: Boolean,
+    ancLevel: Int,
+    modifier: Modifier = Modifier
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
+    val subtleText = MaterialTheme.colorScheme.onSurfaceVariant
+
+    val rimColor by animateColorAsState(
+        targetValue = if (connected) primary else subtleText.copy(alpha = 0.55f),
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "earbudRim"
+    )
+    val bodyColor = onSurface.copy(alpha = if (connected) 0.88f else 0.45f)
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val cx = w * 0.5f
+
+        if (connected) {
+            val haloAlpha = 0.08f + (ancLevel.coerceIn(0, 10) / 10f) * 0.10f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(primary.copy(alpha = haloAlpha), Color.Transparent),
+                    center = Offset(cx, h * 0.52f),
+                    radius = w * 0.50f
+                ),
+                radius = w * 0.50f,
+                center = Offset(cx, h * 0.52f)
+            )
+        }
+
+        // Left earbud body + contoured stem + silicone tip
+        val budW = w * 0.25f
+        val budH = h * 0.28f
+        drawRoundRect(
+            color = bodyColor,
+            topLeft = Offset(w * 0.16f, h * 0.24f),
+            size = Size(budW, budH),
+            cornerRadius = CornerRadius(budW * 0.48f, budW * 0.48f)
+        )
+        drawRoundRect(
+            color = bodyColor,
+            topLeft = Offset(w * 0.23f, h * 0.44f),
+            size = Size(w * 0.11f, h * 0.34f),
+            cornerRadius = CornerRadius(w * 0.055f, w * 0.055f)
+        )
+        drawCircle(
+            color = surfaceVariant,
+            radius = w * 0.085f,
+            center = Offset(w * 0.18f, h * 0.38f)
+        )
+        drawLine(
+            color = rimColor,
+            start = Offset(w * 0.285f, h * 0.48f),
+            end = Offset(w * 0.285f, h * 0.72f),
+            strokeWidth = w * 0.024f,
+            cap = StrokeCap.Round
+        )
+
+        // Right earbud body + contoured stem + silicone tip
+        drawRoundRect(
+            color = bodyColor,
+            topLeft = Offset(w * 0.84f - budW, h * 0.24f),
+            size = Size(budW, budH),
+            cornerRadius = CornerRadius(budW * 0.48f, budW * 0.48f)
+        )
+        drawRoundRect(
+            color = bodyColor,
+            topLeft = Offset(w * 0.66f, h * 0.44f),
+            size = Size(w * 0.11f, h * 0.34f),
+            cornerRadius = CornerRadius(w * 0.055f, w * 0.055f)
+        )
+        drawCircle(
+            color = surfaceVariant,
+            radius = w * 0.085f,
+            center = Offset(w * 0.82f, h * 0.38f)
+        )
+        drawLine(
+            color = rimColor,
+            start = Offset(w * 0.715f, h * 0.48f),
+            end = Offset(w * 0.715f, h * 0.72f),
+            strokeWidth = w * 0.024f,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+/**
+ * Custom Bose Ultra Open Earbuds twin C-cuff silhouette drawn cleanly on Canvas.
+ */
+@Composable
+fun OpenEarSilhouetteCanvas(
+    connected: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val subtleText = MaterialTheme.colorScheme.onSurfaceVariant
+
+    val rimColor by animateColorAsState(
+        targetValue = if (connected) primary else subtleText.copy(alpha = 0.55f),
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "openEarRim"
+    )
+    val bodyColor = onSurface.copy(alpha = if (connected) 0.88f else 0.45f)
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val cx = w * 0.5f
+
+        if (connected) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(primary.copy(alpha = 0.14f), Color.Transparent),
+                    center = Offset(cx, h * 0.52f),
+                    radius = w * 0.50f
+                ),
+                radius = w * 0.50f,
+                center = Offset(cx, h * 0.52f)
+            )
+        }
+
+        val cuffStroke = w * 0.075f
+        // Left open-ear C-cuff + acoustic barrel
+        drawArc(
+            color = bodyColor,
+            startAngle = 120f,
+            sweepAngle = 220f,
+            useCenter = false,
+            topLeft = Offset(w * 0.14f, h * 0.25f),
+            size = Size(w * 0.30f, h * 0.46f),
+            style = Stroke(width = cuffStroke, cap = StrokeCap.Round)
+        )
+        drawRoundRect(
+            color = rimColor,
+            topLeft = Offset(w * 0.32f, h * 0.30f),
+            size = Size(w * 0.11f, h * 0.34f),
+            cornerRadius = CornerRadius(w * 0.055f, w * 0.055f)
+        )
+
+        // Right open-ear C-cuff + acoustic barrel
+        drawArc(
+            color = bodyColor,
+            startAngle = 200f,
+            sweepAngle = 220f,
+            useCenter = false,
+            topLeft = Offset(w * 0.56f, h * 0.25f),
+            size = Size(w * 0.30f, h * 0.46f),
+            style = Stroke(width = cuffStroke, cap = StrokeCap.Round)
+        )
+        drawRoundRect(
+            color = rimColor,
+            topLeft = Offset(w * 0.57f, h * 0.30f),
+            size = Size(w * 0.11f, h * 0.34f),
+            cornerRadius = CornerRadius(w * 0.055f, w * 0.055f)
+        )
+    }
+}
 
 /**
  * Custom Bose QuietComfort Ultra 2 over-ear headphone silhouette drawn cleanly on Canvas.
@@ -317,6 +505,72 @@ fun OneUiAncCapsuleSlider(
                 tint = if (liveLevel > 0) onActiveColor else MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(20.dp)
             )
+        }
+    }
+}
+
+/**
+ * One UI 7 4-segment capsule control for QC35 / QC35 II Discrete ANR (강함 | 약함 | 바람 | 끔).
+ */
+@Composable
+fun OneUiAnrSegmentedPill(
+    selected: AnrMode,
+    onSelect: (AnrMode) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            AnrMode.displayOrder.forEach { mode ->
+                val isSelected = selected == mode
+                val bg by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "anrBg_${mode.name}"
+                )
+                val fg by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "anrFg_${mode.name}"
+                )
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(bg)
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelect(mode)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = mode.shortLabelKo,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = fg,
+                        maxLines = 1
+                    )
+                }
+            }
         }
     }
 }
