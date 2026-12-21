@@ -3,6 +3,8 @@ package com.bosecontrol.widget
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.bosecontrol.BuildConfig
+import com.bosecontrol.MainActivity
 import com.bosecontrol.bmap.protocol.AncControlType
 import com.bosecontrol.bmap.protocol.AnrMode
 import com.bosecontrol.bmap.protocol.UniversalPresetAdapter
@@ -15,9 +17,24 @@ class BoseWidgetActionReceiver : BroadcastReceiver() {
         val action = intent.action
         if (action.isNullOrBlank()) return
 
+        val appCtx = context.applicationContext
+        if (!AppPreferences(appCtx).hasProAccessNow(BuildConfig.IS_PLAY_FLAVOR)) {
+            BoseWidgetUpdater.refreshAll(appCtx)
+            runCatching {
+                appCtx.startActivity(
+                    Intent(appCtx, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                        putExtra(MainActivity.EXTRA_OPEN_PRO_PAYWALL, true)
+                        putExtra(MainActivity.EXTRA_PAYWALL_FEATURE_LABEL, "홈 화면 위젯")
+                    }
+                )
+            }
+            return
+        }
+
         // Optimistic immediate UI update so the One UI widget responds instantaneously on tap
-        applyOptimisticUpdate(context.applicationContext, intent)
-        BoseWidgetUpdater.refreshAll(context.applicationContext)
+        applyOptimisticUpdate(appCtx, intent)
+        BoseWidgetUpdater.refreshAll(appCtx)
 
         BoseActionService.dispatch(context, intent)
     }

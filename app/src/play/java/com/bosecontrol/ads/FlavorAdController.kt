@@ -162,7 +162,11 @@ class FlavorAdController(context: Context) {
         )
     }
 
-    fun showRewardedAdForAdFree(activity: Activity, onMessage: (String) -> Unit) {
+    fun showRewardedAdForProTrial(
+        activity: Activity,
+        onRewardGranted: () -> Unit,
+        onMessage: (String) -> Unit
+    ) {
         val ad = rewardedAd
         if (ad == null) {
             preloadRewardedAd()
@@ -189,7 +193,8 @@ class FlavorAdController(context: Context) {
             val newExpiry = AdFreeRewardPolicy.grantExpiryMs(now, prefs.getAdFreeUntilMs())
             prefs.setAdFreeUntilMs(newExpiry)
             refreshAdFreeStatus()
-            onMessage("24시간 동안 배너 광고가 숨겨집니다!")
+            onRewardGranted()
+            onMessage("24시간 동안 QCTap Pro 전체 기능(무광고·10밴드 EQ·위젯)이 활성화되었습니다!")
         }
     }
 
@@ -240,10 +245,11 @@ class FlavorAdController(context: Context) {
 @Composable
 fun FlavorAdaptiveBannerSlot(
     adState: AdUiState,
+    hasProAccess: Boolean,
     onHideAdsClicked: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    if (!adState.adsEnabled || !adState.sdkInitialized || adState.isAdFree) return
+    if (!adState.adsEnabled || !adState.sdkInitialized || hasProAccess || adState.isAdFree) return
 
     val context = LocalContext.current
     val screenWidthDp = LocalConfiguration.current.screenWidthDp.coerceAtLeast(320)
@@ -294,7 +300,7 @@ fun FlavorAdaptiveBannerSlot(
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
                     ) {
                         Text(
-                            text = "24h 숨기기",
+                            text = "24h Pro 체험",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
@@ -322,7 +328,7 @@ fun FlavorAdaptiveBannerSlot(
                         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
                     ) {
                         Text(
-                            text = "24h 숨기기",
+                            text = "24h Pro 체험",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,

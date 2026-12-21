@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
+import com.bosecontrol.BuildConfig
 import com.bosecontrol.MainActivity
 import com.bosecontrol.R
 import com.bosecontrol.bmap.protocol.AncControlType
@@ -93,6 +94,7 @@ object BoseWidgetUpdater {
         val layoutSpec = WidgetLayoutPolicy.resolveFullWidgetLayout(minW, minH)
 
         val prefs = AppPreferences(context)
+        val proUnlocked = prefs.hasProAccessNow(BuildConfig.IS_PLAY_FLAVOR)
         val state = prefs.loadCachedState()
         val presets = prefs.loadSituationPresets()
         val views = RemoteViews(context.packageName, R.layout.widget_bose_full)
@@ -105,8 +107,9 @@ object BoseWidgetUpdater {
             else -> ContextCompat.getColor(context, R.color.widget_idle_dot)
         }
 
-        // Row 1: Minimal header (tap to open app)
-        views.setOnClickPendingIntent(R.id.widget_header_row, openAppPendingIntent(context))
+        // Row 1: Minimal header (tap to open app or Pro paywall when locked)
+        val headerIntent = if (proUnlocked) openAppPendingIntent(context) else openPaywallPendingIntent(context, "홈 화면 위젯", 9010)
+        views.setOnClickPendingIntent(R.id.widget_header_row, headerIntent)
         views.setTextViewText(R.id.txt_conn_dot, "●")
         views.setTextColor(R.id.txt_conn_dot, connColor)
 
@@ -115,14 +118,15 @@ object BoseWidgetUpdater {
             .replace("Bose ", "", ignoreCase = true)
             .trim()
             .ifBlank { "QC Ultra 2" }
-        val headerTitle = if (!state.activePresetName.isNullOrBlank()) {
-            "$shortDevice · ${state.activePresetName}"
-        } else {
-            shortDevice
+        val headerTitle = when {
+            !proUnlocked -> "$shortDevice · PRO"
+            !state.activePresetName.isNullOrBlank() -> "$shortDevice · ${state.activePresetName}"
+            else -> shortDevice
         }
         views.setTextViewText(R.id.txt_device_name, headerTitle)
 
         val batText = when {
+            !proUnlocked -> "PRO"
             state.leftBatteryPercent != null && state.rightBatteryPercent != null ->
                 "L${state.leftBatteryPercent} R${state.rightBatteryPercent}"
             state.batteryPercent != null ->
@@ -139,7 +143,11 @@ object BoseWidgetUpdater {
 
         views.setOnClickPendingIntent(
             R.id.btn_refresh,
-            actionPendingIntent(context, BoseActionService.ACTION_REFRESH, 1001)
+            if (proUnlocked) {
+                actionPendingIntent(context, BoseActionService.ACTION_REFRESH, 1001)
+            } else {
+                openPaywallPendingIntent(context, "홈 화면 위젯", 9011)
+            }
         )
 
         // Rows 2-3: 3x2 One UI Squircle Preset Tiles (icon + concise 1-line label)
@@ -152,7 +160,7 @@ object BoseWidgetUpdater {
                 views.setViewVisibility(containerId, View.INVISIBLE)
             } else {
                 views.setViewVisibility(containerId, View.VISIBLE)
-                val isSelected = preset.id == state.activePresetId
+                val isSelected = proUnlocked && preset.id == state.activePresetId
                 val fgColor = if (isSelected) activeText else inactiveText
 
                 views.setInt(
@@ -171,7 +179,11 @@ object BoseWidgetUpdater {
                 views.setTextColor(labelId, fgColor)
                 views.setOnClickPendingIntent(
                     containerId,
-                    presetPendingIntent(context, preset.id, 2000 + i)
+                    if (proUnlocked) {
+                        presetPendingIntent(context, preset.id, 2000 + i)
+                    } else {
+                        openPaywallPendingIntent(context, "홈 화면 위젯", 9100 + i)
+                    }
                 )
             }
         }
@@ -187,6 +199,7 @@ object BoseWidgetUpdater {
                 ancControlType = state.ancControlType,
                 anrMode = state.anrMode,
                 compactAncLabel = layoutSpec.useCompactAncLabel,
+                proUnlocked = proUnlocked,
                 requestCodeBase = 3000
             )
         }
@@ -202,7 +215,7 @@ object BoseWidgetUpdater {
         if (showRow5) {
             views.setViewVisibility(R.id.btn_toggle_spatial, if (showSpatial) View.VISIBLE else View.GONE)
             if (showSpatial) {
-                val spatialActive = state.spatial.wireValue != 0
+                val spatialActive = proUnlocked && state.spatial.wireValue != 0
                 views.setTextViewText(R.id.btn_toggle_spatial, "몰입 ${state.spatial.shortLabelKo}")
                 views.setInt(
                     R.id.btn_toggle_spatial,
@@ -212,22 +225,31 @@ object BoseWidgetUpdater {
                 views.setTextColor(R.id.btn_toggle_spatial, if (spatialActive) activeText else inactiveText)
                 views.setOnClickPendingIntent(
                     R.id.btn_toggle_spatial,
-                    actionPendingIntent(context, BoseActionService.ACTION_CYCLE_SPATIAL, 4001)
+                    if (proUnlocked) {
+                        actionPendingIntent(context, BoseActionService.ACTION_CYCLE_SPATIAL, 4001)
+                    } else {
+                        openPaywallPendingIntent(context, "홈 화면 위젯", 9201)
+                    }
                 )
             }
 
             views.setViewVisibility(R.id.btn_toggle_wind, if (showWind) View.VISIBLE else View.GONE)
             if (showWind) {
+                val windActive = proUnlocked && state.windBlock
                 views.setTextViewText(R.id.btn_toggle_wind, if (state.windBlock) "바람 ON" else "바람 OFF")
                 views.setInt(
                     R.id.btn_toggle_wind,
                     "setBackgroundResource",
-                    if (state.windBlock) R.drawable.widget_chip_active else R.drawable.widget_chip_inactive
+                    if (windActive) R.drawable.widget_chip_active else R.drawable.widget_chip_inactive
                 )
-                views.setTextColor(R.id.btn_toggle_wind, if (state.windBlock) activeText else inactiveText)
+                views.setTextColor(R.id.btn_toggle_wind, if (windActive) activeText else inactiveText)
                 views.setOnClickPendingIntent(
                     R.id.btn_toggle_wind,
-                    actionPendingIntent(context, BoseActionService.ACTION_TOGGLE_WIND, 4002)
+                    if (proUnlocked) {
+                        actionPendingIntent(context, BoseActionService.ACTION_TOGGLE_WIND, 4002)
+                    } else {
+                        openPaywallPendingIntent(context, "홈 화면 위젯", 9202)
+                    }
                 )
             }
         }
@@ -246,6 +268,7 @@ object BoseWidgetUpdater {
         val layoutSpec = WidgetLayoutPolicy.resolveCompactWidgetLayout(minW)
 
         val prefs = AppPreferences(context)
+        val proUnlocked = prefs.hasProAccessNow(BuildConfig.IS_PLAY_FLAVOR)
         val state = prefs.loadCachedState()
         val presets = prefs.loadSituationPresets()
         val views = RemoteViews(context.packageName, R.layout.widget_bose_compact)
@@ -265,7 +288,7 @@ object BoseWidgetUpdater {
                 views.setViewVisibility(viewId, View.INVISIBLE)
             } else {
                 views.setViewVisibility(viewId, View.VISIBLE)
-                val isSelected = preset.id == state.activePresetId
+                val isSelected = proUnlocked && preset.id == state.activePresetId
                 views.setTextViewText(
                     viewId,
                     WidgetLayoutPolicy.formatCompactPresetLabel(preset.id, preset.shortName)
@@ -278,20 +301,32 @@ object BoseWidgetUpdater {
                 views.setTextColor(viewId, if (isSelected) activeText else inactiveText)
                 views.setOnClickPendingIntent(
                     viewId,
-                    presetPendingIntent(context, preset.id, 5000 + i)
+                    if (proUnlocked) {
+                        presetPendingIntent(context, preset.id, 5000 + i)
+                    } else {
+                        openPaywallPendingIntent(context, "홈 화면 위젯", 9300 + i)
+                    }
                 )
             }
         }
 
-        // Optional mini battery / open-app pill on wider screens
+        // Mini battery / PRO badge pill (always visible when Pro-locked so users immediately see PRO status)
+        val showPill = !proUnlocked || layoutSpec.showBatteryBadge
         views.setViewVisibility(
             R.id.widget_compact_battery_pill,
-            if (layoutSpec.showBatteryBadge) View.VISIBLE else View.GONE
+            if (showPill) View.VISIBLE else View.GONE
         )
-        if (layoutSpec.showBatteryBadge) {
-            val bat = state.batteryPercent?.let { if (state.isCharging) "⚡$it%" else "$it%" } ?: "앱"
-            views.setTextViewText(R.id.widget_compact_battery_pill, bat)
-            views.setOnClickPendingIntent(R.id.widget_compact_battery_pill, openAppPendingIntent(context))
+        if (showPill) {
+            val badgeText = if (!proUnlocked) {
+                "PRO"
+            } else {
+                state.batteryPercent?.let { if (state.isCharging) "⚡$it%" else "$it%" } ?: "앱"
+            }
+            views.setTextViewText(R.id.widget_compact_battery_pill, badgeText)
+            views.setOnClickPendingIntent(
+                R.id.widget_compact_battery_pill,
+                if (proUnlocked) openAppPendingIntent(context) else openPaywallPendingIntent(context, "홈 화면 위젯", 9310)
+            )
         }
 
         // Seamless Continuous Capsule ANC 0..10 Bar (adapts for ANR_1_6 / hidden for NONE)
@@ -305,6 +340,7 @@ object BoseWidgetUpdater {
                 ancControlType = state.ancControlType,
                 anrMode = state.anrMode,
                 compactAncLabel = layoutSpec.useCompactAncLabel,
+                proUnlocked = proUnlocked,
                 requestCodeBase = 6000
             )
         }
@@ -319,24 +355,31 @@ object BoseWidgetUpdater {
         ancControlType: AncControlType,
         anrMode: AnrMode,
         compactAncLabel: Boolean,
+        proUnlocked: Boolean,
         requestCodeBase: Int
     ) {
         val clamped = AncBarLogic.clampAnc(ancLevel)
-        val readout = if (ancControlType == AncControlType.ANR_1_6) {
-            if (compactAncLabel) anrMode.shortLabelKo else "ANR ${anrMode.shortLabelKo}"
-        } else {
-            WidgetLayoutPolicy.formatWidgetAncValue(clamped, compact = compactAncLabel)
+        val readout = when {
+            !proUnlocked -> "PRO"
+            ancControlType == AncControlType.ANR_1_6 ->
+                if (compactAncLabel) anrMode.shortLabelKo else "ANR ${anrMode.shortLabelKo}"
+            else -> WidgetLayoutPolicy.formatWidgetAncValue(clamped, compact = compactAncLabel)
         }
         views.setTextViewText(R.id.txt_anc_value, readout)
-        views.setOnClickPendingIntent(R.id.txt_anc_value, openAppPendingIntent(context))
+        views.setOnClickPendingIntent(
+            R.id.txt_anc_value,
+            if (proUnlocked) openAppPendingIntent(context) else openPaywallPendingIntent(context, "홈 화면 위젯", requestCodeBase + 200)
+        )
 
         views.setOnClickPendingIntent(
             R.id.btn_anc_minus,
-            stepAncPendingIntent(context, -1, requestCodeBase + 100)
+            if (proUnlocked) stepAncPendingIntent(context, -1, requestCodeBase + 100)
+            else openPaywallPendingIntent(context, "홈 화면 위젯", requestCodeBase + 201)
         )
         views.setOnClickPendingIntent(
             R.id.btn_anc_plus,
-            stepAncPendingIntent(context, +1, requestCodeBase + 101)
+            if (proUnlocked) stepAncPendingIntent(context, +1, requestCodeBase + 101)
+            else openPaywallPendingIntent(context, "홈 화면 위젯", requestCodeBase + 202)
         )
 
         for (slot in 0..10) {
@@ -352,7 +395,8 @@ object BoseWidgetUpdater {
             views.setInt(segViewId, "setBackgroundResource", bgRes)
             views.setOnClickPendingIntent(
                 segViewId,
-                setAncPendingIntent(context, slot, requestCodeBase + slot)
+                if (proUnlocked) setAncPendingIntent(context, slot, requestCodeBase + slot)
+                else openPaywallPendingIntent(context, "홈 화면 위젯", requestCodeBase + 210 + slot)
             )
         }
     }
@@ -374,6 +418,20 @@ object BoseWidgetUpdater {
         return PendingIntent.getActivity(
             context,
             9000,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun openPaywallPendingIntent(context: Context, featureLabel: String, requestCode: Int): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(MainActivity.EXTRA_OPEN_PRO_PAYWALL, true)
+            putExtra(MainActivity.EXTRA_PAYWALL_FEATURE_LABEL, featureLabel)
+        }
+        return PendingIntent.getActivity(
+            context,
+            requestCode,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

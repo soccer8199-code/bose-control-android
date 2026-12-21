@@ -1,6 +1,6 @@
-# QCTap — Google Play 스토어 정식 출시 실전 가이드 (`v0.5.3`)
+# QCTap — Google Play 스토어 정식 출시 실전 가이드 (`v0.6.0`)
 
-최종 확정된 Google Play 출시 브랜드 **`QCTap` (`com.qctap.app`)** `.aab` 번들을 Play Console에 바로 등록·심사 통과하고 AdMob 수익화를 시작하기 위한 최종 복붙용 런칭 패키지입니다.
+최종 확정된 Google Play 출시 브랜드 **`QCTap` (`com.qctap.app`)** `.aab` 번들을 Play Console에 바로 등록·심사 통과하고 **AdMob + `QCTap Pro` 1회성 영구 인앱결제(`qctap_pro_lifetime`)** 하이브리드 수익화를 시작하기 위한 최종 복붙용 런칭 패키지입니다.
 
 - **확정 패키지명:** `com.qctap.app` *(상표권 보호를 위해 `bose` 미포함)*
 - **확정 런처 앱명:** `QCTap`
@@ -14,10 +14,23 @@
 
 ### 준비된 스토어 제출 폴더 & 필수 그래픽 에셋
 - **로컬 일괄 제출 폴더:** `release-dist\store-submission\`
-  - Google Play 업로드용 AAB: `QCTap-v0.5.3-play-release.aab` *(실 AdMob 운영 ID 내장)*
-  - 삼성 갤럭시 스토어 무료 선출시용 APK: `QCTap-v0.5.3-play-galaxy-signed.apk` *(실 AdMob 운영 ID 내장)*
+  - Google Play 업로드용 AAB: `QCTap-v0.6.0-play-release.aab` *(실 AdMob 운영 ID + Play Billing v7 `qctap_pro_lifetime` 내장)*
+  - 삼성 갤럭시 스토어 / Play 정책 검증용 서명 APK: `QCTap-v0.6.0-play-signed.apk` *(실 AdMob 운영 ID + Play Billing v7 내장)*
   - 고해상도 앱 아이콘 (`512×512` PNG, 안 D `QC Bold Mark`): `qctap-icon-512.png` (`docs/store-assets/qctap-icon-512.png`)
   - Google Play 그래픽 이미지 (`1024×500` PNG, 배너 2 `One UI 클린 블루`): `qctap-feature-1024x500.png` (`docs/store-assets/qctap-feature-1024x500.png`)
+
+### 1분 Play Console `QCTap Pro` 인앱 상품 생성 가이드 (1회성 영구 결제)
+> `v0.6.0` 앱은 Google Play Billing Library v7(`com.android.billingclient:billing-ktx:7.1.1`)로 상품 ID **`qctap_pro_lifetime`**을 자동 조회·결제·승인(`acknowledgePurchase`)·구매 복원합니다. (스토어 등록 전에는 `"₩5,900 (스토어 연결 대기)"` 안내가 안전하게 표시됩니다.)
+
+1. **Google Play Console** → `QCTap` 앱 선택 → 좌측 메뉴 **수익 창출(Monetize) > 상품(Products) > 인앱 상품(In-app products)** 이동
+   *(최초 1회 `.aab`를 내부 테스트 또는 비공개 테스트 트랙에 업로드하면 인앱 상품 메뉴가 활성화됩니다.)*
+2. **상품 만들기(Create product)** 클릭:
+   - **상품 ID (Product ID):** `qctap_pro_lifetime` *(정확히 일치 필수, 대소문자 구분)*
+   - **이름 (Name):** `QCTap Pro (평생 잠금 해제)` / `QCTap Pro (Lifetime Unlock)`
+   - **설명 (Description):** `구독 없이 1회 결제로 광고 영구 제거, 10밴드 정밀 EQ, 홈 화면 위젯(4×2·4×1), 퀵세팅 타일, 무제한 커스텀 프리셋을 평생 잠금 해제합니다.`
+   - **가격 (Price):** 추천가 **`₩5,900`** (글로벌 기본가 **`$4.99`**) 설정 후 저장
+3. 우측 하단 **활성화(Activate)** 클릭 → 즉시 앱 내 Paywall 버튼에 현지 통화 가격이 실시간 반영됩니다!
+   - *(무료 유저는 짧은 보상형 광고 1회 시청으로 24시간 Pro 전체 기능을 체험한 뒤 마음에 들면 1회 결제로 전환할 수 있습니다.)*
 
 ### Google AdMob 운영 연동 현황
 - **AdMob 앱 (`QCTap`) & 광고 단위 2종(`QCTap_Bottom_Banner`, `QCTap_Rewarded_Hide24h`) 생성 및 `docs/app-ads.txt` 실 게시자 ID(`pub-8216504797843573`) 반영 완료!**
@@ -124,7 +137,7 @@ Google Play 신규 개인 계정 14일 비공개 테스트(12명)를 기다리�
 1. **Samsung Galaxy Store Seller Portal 접속 & 무료 개인 판매자 가입** (`https://seller.samsungapps.com`, 삼성 계정 로그인 → 등록비 무료)
 2. **새 앱 추가 (`Add New Application`) → Android 선택 → 기본 언어(한국어 / English) 설정**
 3. **바이너리 업로드 (`Binary` 탭):**
-   - `release-dist\store-submission\QCTap-v0.5.3-play-galaxy-signed.apk` 업로드 (`com.qctap.app`, `versionCode=11`, 실 AdMob ID 내장, `v1+v2+v3` 서명·`zipalign` 검증 완료, `REQUEST_INSTALL_PACKAGES` 0건)
+   - `release-dist\store-submission\QCTap-v0.6.0-play-signed.apk` 업로드 (`com.qctap.app`, `versionCode=12`, 실 AdMob ID + Play Billing v7 내장, `v1+v2+v3` 서명·`zipalign` 검증 완료, `REQUEST_INSTALL_PACKAGES` 0건)
    - 지원 기기: 자동(Android 7.0+ / API 24+, Z 폴드·갤럭시 탭 포함)
 4. **앱 정보 & 그래픽 입력 (`App Information` 탭):**
    - 앱 제목: `QCTap - 보스(Bose) 원탭 컨트롤러` / `QCTap: Fast Control for Bose` (반려 시 제목 B 사용)
@@ -141,7 +154,8 @@ Google Play 신규 개인 계정 14일 비공개 테스트(12명)를 기다리�
 ## 3. 신규 개인 개발자 계정 14일 비공개 테스트(12명) 통과 체크리스트
 
 1. [ ] **Play Console 앱 만들기** → 패키지명 `com.qctap.app` 확인
-2. [ ] **앱 서명(Play App Signing)** 활성화 후 첫 업로드를 `QCTap-v0.5.3-play-release.aab` (전용 업로드 키 `qctap-play-upload.jks` 서명, 실 AdMob ID 내장)로 진행
+2. [ ] **앱 서명(Play App Signing)** 활성화 후 첫 업로드를 `QCTap-v0.6.0-play-release.aab` (전용 업로드 키 `qctap-play-upload.jks` 서명, 실 AdMob ID + Play Billing v7 `qctap_pro_lifetime` 내장)로 진행
+3. [ ] **인앱 상품 `qctap_pro_lifetime` (`₩5,900` / `$4.99`) 생성 및 활성화** (위 1분 가이드 참고)
 3. [ ] **스토어 등록정보 + 그래픽 에셋 준비:**
    - 앱 아이콘 `512×512 PNG`, 그래픽 이미지 `1024×500 PNG`
    - 휴대전화 스크린샷 최소 2장 + 태블릿(7"/10") 스크린샷 2장 (폴드 펼침/탭 S9 울트라 2패널 UI 강조)

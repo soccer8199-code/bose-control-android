@@ -39,9 +39,11 @@
     public void setColorFilter(int);
 }
 
-# 6. Google Mobile Ads (AdMob) & UMP Consent SDK rules (active in play flavor)
+# 6. Google Mobile Ads (AdMob), UMP Consent & Play Billing v7 rules (active in play flavor)
 -keep public class com.google.android.gms.ads.** { public *; }
 -keep public class com.google.ads.** { public *; }
 -keep class com.google.android.ump.** { *; }
+-keep class com.android.billingclient.** { *; }
 -dontwarn com.google.android.gms.ads.**
 -dontwarn com.google.android.ump.**
+-dontwarn com.android.billingclient.**

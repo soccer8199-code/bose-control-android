@@ -3,6 +3,8 @@ package com.bosecontrol
 import com.bosecontrol.bluetooth.RfcommConnectionStrategy
 import com.bosecontrol.bmap.ads.AdFreeRewardPolicy
 import com.bosecontrol.bmap.ads.AdMobConfig
+import com.bosecontrol.bmap.billing.ProEntitlementPolicy
+import com.bosecontrol.bmap.billing.ProFeature
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -49,5 +51,27 @@ class PlayComplianceAndAdPolicyTest {
         assertTrue(AdFreeRewardPolicy.isAdFree(until, now + 1_000L))
         assertFalse(AdFreeRewardPolicy.isAdFree(until, until + 1L))
         assertEquals("45분 남음", AdFreeRewardPolicy.formatRemainingKo(now + 45L * 60_000L, now))
+    }
+
+    @Test
+    fun proEntitlementPolicyMatchesCurrentFlavorContract() {
+        assertEquals("qctap_pro_lifetime", ProEntitlementPolicy.PRO_PRODUCT_ID)
+        val now = 1_750_000_000_000L
+        val state = ProEntitlementPolicy.evaluate(
+            isPlayFlavor = BuildConfig.IS_PLAY_FLAVOR,
+            isPurchased = false,
+            trialExpiryMs = 0L,
+            nowMs = now
+        )
+        if (BuildConfig.IS_PLAY_FLAVOR) {
+            assertFalse(state.hasProAccess)
+            assertTrue(state.shouldShowBannerAds)
+            assertFalse(state.canUse(ProFeature.TEN_BAND_EQ))
+        } else {
+            assertTrue("GitHub personal flavor must ALWAYS have full Pro access", state.hasProAccess)
+            assertFalse("GitHub personal flavor must NEVER show banner ads", state.shouldShowBannerAds)
+            assertTrue(state.canUse(ProFeature.TEN_BAND_EQ))
+            assertTrue(state.canUse(ProFeature.HOME_WIDGET_AND_TILE))
+        }
     }
 }

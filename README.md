@@ -1,11 +1,11 @@
-﻿# BoseControl / QCTap Android (`v0.5.3`)
+﻿# BoseControl / QCTap Android (`v0.6.0`)
 
 **Bose 헤드폰·이어버드 전 모델(QC Ultra 2 HP `0x4082`, QC Ultra 1/2 Earbuds, Ultra Open, QC Headphones 2023/SC, QC45, NC 700, QC35/35 II 등)**을 공식 보스 앱·계정·클라우드 없이 로컬 블루투스(BMAP)로 직접 제어하는 안드로이드 컨트롤러 앱입니다.
 
-## 듀얼 Flavor 아키텍처 (`v0.5.3`)
+## 듀얼 Flavor 아키텍처 (`v0.6.0`)
 
-- **`github` flavor (`BoseControl`, `com.bosecontrol`):** 오너 개인 사이드로드용. 광고 SDK 0%, GitHub Releases 1탭 SHA-256 업데이터(`REQUEST_INSTALL_PACKAGES`), Classic BT RFCOMM Ch.2/8 리플렉션 + UUID SDP + BLE GATT 지원.
-- **`play` flavor (`QCTap`, `com.qctap.app`):** Google Play 스토어 정식 출시용. `REQUEST_INSTALL_PACKAGES`·비공개 리플렉션 API 완전 제거(공개 Android SDK API 전용), Google AdMob(하단 적응형 배너 + 선택형 24시간 광고 숨기기 보상형 광고) & UMP 동의 폼 탑재, 서명된 `.aab` 번들 빌드 및 `docs/` 스토어 등록 패키지 포함.
+- **`github` flavor (`BoseControl`, `com.bosecontrol`):** 오너 개인 사이드로드용. **항상 `isPro = true` (100% 무료·무광고·잠금 없음)**, 광고/결제 SDK 0%, GitHub Releases 1탭 SHA-256 업데이터(`REQUEST_INSTALL_PACKAGES`), Classic BT RFCOMM Ch.2/8 리플렉션 + UUID SDP + BLE GATT 지원.
+- **`play` flavor (`QCTap`, `com.qctap.app`):** Google Play 스토어 정식 출시용. `REQUEST_INSTALL_PACKAGES`·비공개 리플렉션 API 완전 제거(공개 Android SDK API 전용), **Freemium + 1회성 영구 `QCTap Pro` 인앱결제(Google Play Billing Library v7, `qctap_pro_lifetime`) + 24시간 보상형 Pro 체험** + Google AdMob(하단 적응형 배너) & UMP 동의 폼 탑재, 서명된 `.aab` 번들 빌드 및 `docs/` 스토어 등록 패키지 포함.
   - 필요 시 `local.properties`의 `PLAY_APPLICATION_ID` / `PLAY_APP_NAME`으로 오버라이드 가능.
   - 스토어 출시 가이드: [docs/PLAY_STORE_LAUNCH_GUIDE.md](docs/PLAY_STORE_LAUNCH_GUIDE.md) · [docs/privacy-policy.html](docs/privacy-policy.html) · [docs/app-ads.txt](docs/app-ads.txt)
 

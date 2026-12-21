@@ -139,7 +139,7 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             val eqPresets = prefs.loadEqPresets()
             val tenBandPresets = prefs.loadTenBandPresets()
             val tenBandGains = prefs.loadTenBandGains()
-            val tenBandOn = prefs.isTenBandEnabled()
+            val tenBandOn = prefs.isTenBandEnabled() && prefs.hasProAccessNow(BuildConfig.IS_PLAY_FLAVOR)
             val autoPreamp = prefs.isTenBandAutoPreamp()
             val manualPreamp = prefs.getTenBandManualPreampDb()
             val limiter = prefs.isTenBandLimiterEnabled()
@@ -712,9 +712,10 @@ class BoseControllerRepository private constructor(private val appContext: Conte
 
     fun submitSituationPreset(preset: SituationPreset, onFailure: (String) -> Unit = {}) {
         val prev = _state.value
-        val plan = UniversalPresetAdapter.adaptPreset(preset, prev.capabilities, prev.tenBandEnabled)
+        val canUseTenBand = prev.tenBandEnabled && prefs.hasProAccessNow(BuildConfig.IS_PLAY_FLAVOR)
+        val plan = UniversalPresetAdapter.adaptPreset(preset, prev.capabilities, canUseTenBand)
 
-        // 0ms Optimistic UI + immediate linked 10-band DSP application
+        // 0ms Optimistic UI + immediate linked 10-band DSP application (Pro-only on Play flavor)
         val linkedTenBand = plan.tenBandPresetId?.let { id ->
             prev.tenBandPresets.firstOrNull { it.id == id }
         }
@@ -946,7 +947,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
 
     suspend fun applySituationPreset(preset: SituationPreset): Result<Unit> {
         val prev = _state.value
-        val linkedTenBand = if (prev.tenBandEnabled && !preset.tenBandPresetId.isNullOrBlank()) {
+        val canUseTenBand = prev.tenBandEnabled && prefs.hasProAccessNow(BuildConfig.IS_PLAY_FLAVOR)
+        val linkedTenBand = if (canUseTenBand && !preset.tenBandPresetId.isNullOrBlank()) {
             prev.tenBandPresets.firstOrNull { it.id == preset.tenBandPresetId }
         } else null
         if (linkedTenBand != null) {

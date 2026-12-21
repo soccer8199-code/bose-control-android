@@ -17,13 +17,14 @@ class FlavorAdController(@Suppress("UNUSED_PARAMETER") context: Context) {
 
     fun initialize(activity: Activity) = Unit
     fun refreshAdFreeStatus() = Unit
-    fun showRewardedAdForAdFree(activity: Activity, onMessage: (String) -> Unit) = Unit
+    fun showRewardedAdForProTrial(activity: Activity, onRewardGranted: () -> Unit, onMessage: (String) -> Unit) = Unit
     fun showPrivacyOptionsForm(activity: Activity, onMessage: (String) -> Unit) = Unit
 }
 
 @Composable
 fun FlavorAdaptiveBannerSlot(
     adState: AdUiState,
+    hasProAccess: Boolean,
     onHideAdsClicked: () -> Unit,
     modifier: Modifier = Modifier
 ) {

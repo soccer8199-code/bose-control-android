@@ -40,6 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bosecontrol.BuildConfig
 import com.bosecontrol.ads.AdUiState
 import com.bosecontrol.ads.FlavorAdaptiveBannerSlot
+import com.bosecontrol.billing.ProUiState
 import com.bosecontrol.bmap.diag.PrivacyMasker
 import com.bosecontrol.bmap.preset.EqPreset
 import com.bosecontrol.bmap.preset.SituationPreset
@@ -76,7 +77,12 @@ fun BoseControlApp(
     onRequestPermissions: () -> Unit,
     updateHost: AppUpdateHost,
     adState: AdUiState,
-    onWatchRewardedForAdFree: () -> Unit,
+    proState: ProUiState,
+    pendingPaywallFeature: String?,
+    onConsumePendingPaywall: () -> Unit,
+    onPurchasePro: () -> Unit,
+    onRestorePro: () -> Unit,
+    onWatchRewardedForProTrial: () -> Unit,
     onOpenAdPrivacyOptions: () -> Unit
 ) {
     val state by repository.state.collectAsStateWithLifecycle()
@@ -95,6 +101,80 @@ fun BoseControlApp(
     var showAddTenBandSheet by remember { mutableStateOf(false) }
     var eqPanelMode by remember { mutableStateOf(EqPanelMode.HEADPHONE_3_BAND) }
     var showDevicePickerSheet by remember { mutableStateOf(false) }
+    var showProPaywall by remember { mutableStateOf(false) }
+    var paywallFeatureLabel by remember { mutableStateOf<String?>(null) }
+
+    val proUnlocked = proState.hasProAccess
+    fun openPaywall(featureLabel: String? = null) {
+        paywallFeatureLabel = featureLabel
+        showProPaywall = true
+    }
+
+    // Shared Pro-gated actions (github flavor is always unlocked; play Free users see clean One UI 7 Paywall)
+    val gatedAddPreset: () -> Unit = {
+        if (proUnlocked) showAddPresetSheet = true else openPaywall("커스텀 프리셋 추가")
+    }
+    val gatedEditPreset: (SituationPreset) -> Unit = { preset ->
+        if (proUnlocked) editingPreset = preset else openPaywall("프리셋 편집 · 10밴드 자동 연동")
+    }
+    val gatedOverwritePreset: (String) -> Unit = { id ->
+        if (proUnlocked) {
+            repository.overwriteSituationPresetWithCurrent(id)
+            scope.launch { snackbarHostState.showSnackbar("현재 설정으로 덮어쓰기 완료") }
+        } else {
+            openPaywall("커스텀 프리셋 덮어쓰기")
+        }
+    }
+    val gatedSaveCurrentEq: () -> Unit = {
+        if (proUnlocked) showAddEqSheet = true else openPaywall("커스텀 EQ 프리셋 저장")
+    }
+    val gatedEditEqPreset: (EqPreset) -> Unit = { preset ->
+        if (proUnlocked) editingEqPreset = preset else openPaywall("커스텀 EQ 프리셋 편집")
+    }
+    val gatedTenBandEnabled: (Boolean) -> Unit = { enabled ->
+        if (!enabled || proUnlocked) repository.setTenBandEnabled(enabled) else openPaywall("10밴드 정밀 EQ")
+    }
+    val gatedTenBandAutoPreamp: (Boolean) -> Unit = { enabled ->
+        if (proUnlocked) repository.setTenBandAutoPreamp(enabled) else openPaywall("10밴드 정밀 EQ")
+    }
+    val gatedTenBandManualPreamp: (Float) -> Unit = { db ->
+        if (proUnlocked) repository.setTenBandManualPreamp(db) else openPaywall("10밴드 정밀 EQ")
+    }
+    val gatedTenBandLimiter: (Boolean) -> Unit = { enabled ->
+        if (proUnlocked) repository.setTenBandLimiterEnabled(enabled) else openPaywall("10밴드 정밀 EQ")
+    }
+    val gatedTenBandBandChanged: (Int, Float) -> Unit = { idx, db ->
+        if (proUnlocked) repository.updateTenBandSingleBand(idx, db) else openPaywall("10밴드 정밀 EQ")
+    }
+    val gatedSelectTenBandPreset: (TenBandEqPreset) -> Unit = { preset ->
+        if (proUnlocked) repository.applyTenBandPreset(preset) else openPaywall("10밴드 정밀 EQ")
+    }
+    val gatedEditTenBandPreset: (TenBandEqPreset) -> Unit = { preset ->
+        if (proUnlocked) editingTenBandPreset = preset else openPaywall("10밴드 커스텀 프리셋 편집")
+    }
+    val gatedSaveNewTenBandPreset: () -> Unit = {
+        if (proUnlocked) showAddTenBandSheet = true else openPaywall("10밴드 커스텀 프리셋 저장")
+    }
+    val gatedOverwriteTenBandPreset: (String) -> Unit = { id ->
+        if (proUnlocked) {
+            repository.overwriteTenBandPresetWithCurrent(id)
+            scope.launch { snackbarHostState.showSnackbar("현재 10밴드 곡선으로 덮어쓰기 완료") }
+        } else {
+            openPaywall("10밴드 커스텀 프리셋 덮어쓰기")
+        }
+    }
+    val gatedResetTenBandFlat: () -> Unit = {
+        if (proUnlocked) repository.resetTenBandToFlat() else openPaywall("10밴드 정밀 EQ")
+    }
+
+    LaunchedEffect(pendingPaywallFeature) {
+        if (pendingPaywallFeature != null) {
+            if (proState.isPlayFlavor && !proState.hasProAccess) {
+                openPaywall(pendingPaywallFeature)
+            }
+            onConsumePendingPaywall()
+        }
+    }
 
     // Automatically default to Android 10-band precision EQ on devices without [1.7] 3-band EQ (e.g. QC35 / QC35 II)
     LaunchedEffect(state.capabilities.supportsThreeBandEq) {
@@ -124,6 +204,8 @@ fun BoseControlApp(
                     profileBadge = state.resolvedProfile.shortBadge,
                     isBusy = state.isBusy || state.isConnecting,
                     connected = state.connected,
+                    proState = proState,
+                    onProClick = { openPaywall(null) },
                     updateState = updateState,
                     onUpdateClick = { updateHost.onTopBarUpdateClicked() },
                     onDeviceClick = {
@@ -145,7 +227,8 @@ fun BoseControlApp(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     FlavorAdaptiveBannerSlot(
                         adState = adState,
-                        onHideAdsClicked = onWatchRewardedForAdFree,
+                        hasProAccess = proState.hasProAccess,
+                        onHideAdsClicked = { openPaywall("광고 영구 제거 · 24시간 Pro 체험") },
                         modifier = if (isExpanded) Modifier.navigationBarsPadding() else Modifier
                     )
                     if (!isExpanded) {
@@ -236,17 +319,15 @@ fun BoseControlApp(
                             SituationPresetsSection(
                                 state = state,
                                 columns = 3,
+                                proUnlocked = proUnlocked,
                                 onApply = { p ->
                                     repository.submitSituationPreset(p) { err ->
                                         scope.launch { snackbarHostState.showSnackbar(err) }
                                     }
                                 },
-                                onOverwriteCurrent = { id ->
-                                    repository.overwriteSituationPresetWithCurrent(id)
-                                    scope.launch { snackbarHostState.showSnackbar("현재 설정으로 덮어쓰기 완료") }
-                                },
-                                onEdit = { editingPreset = it },
-                                onAdd = { showAddPresetSheet = true },
+                                onOverwriteCurrent = gatedOverwritePreset,
+                                onEdit = gatedEditPreset,
+                                onAdd = gatedAddPreset,
                                 onRestoreDefaults = { repository.restoreDefaultSituationPresets() }
                             )
                         }
@@ -262,30 +343,27 @@ fun BoseControlApp(
                             SoundEqSection(
                                 state = state,
                                 eqPanelMode = eqPanelMode,
+                                proUnlocked = proUnlocked,
+                                onOpenProPaywall = { openPaywall("10밴드 정밀 EQ") },
                                 onEqPanelModeChange = { eqPanelMode = it },
                                 onApplyEq = { eq, id ->
                                     repository.submitEq(eq, id) { err ->
                                         scope.launch { snackbarHostState.showSnackbar(err) }
                                     }
                                 },
-                                onSaveCurrentEq = { showAddEqSheet = true },
-                                onEditEqPreset = { editingEqPreset = it },
+                                onSaveCurrentEq = gatedSaveCurrentEq,
+                                onEditEqPreset = gatedEditEqPreset,
                                 onRestoreDefaults = { repository.restoreDefaultEqPresets() },
-                                onTenBandEnabledChange = { repository.setTenBandEnabled(it) },
-                                onTenBandAutoPreampChange = { repository.setTenBandAutoPreamp(it) },
-                                onTenBandManualPreampChange = { repository.setTenBandManualPreamp(it) },
-                                onTenBandLimiterChange = { repository.setTenBandLimiterEnabled(it) },
-                                onTenBandBandChanged = { idx, db ->
-                                    repository.updateTenBandSingleBand(idx, db)
-                                },
-                                onSelectTenBandPreset = { repository.applyTenBandPreset(it) },
-                                onEditTenBandPreset = { editingTenBandPreset = it },
-                                onSaveNewTenBandPreset = { showAddTenBandSheet = true },
-                                onOverwriteTenBandPreset = { id ->
-                                    repository.overwriteTenBandPresetWithCurrent(id)
-                                    scope.launch { snackbarHostState.showSnackbar("현재 10밴드 곡선으로 덮어쓰기 완료") }
-                                },
-                                onResetTenBandFlat = { repository.resetTenBandToFlat() },
+                                onTenBandEnabledChange = gatedTenBandEnabled,
+                                onTenBandAutoPreampChange = gatedTenBandAutoPreamp,
+                                onTenBandManualPreampChange = gatedTenBandManualPreamp,
+                                onTenBandLimiterChange = gatedTenBandLimiter,
+                                onTenBandBandChanged = gatedTenBandBandChanged,
+                                onSelectTenBandPreset = gatedSelectTenBandPreset,
+                                onEditTenBandPreset = gatedEditTenBandPreset,
+                                onSaveNewTenBandPreset = gatedSaveNewTenBandPreset,
+                                onOverwriteTenBandPreset = gatedOverwriteTenBandPreset,
+                                onResetTenBandFlat = gatedResetTenBandFlat,
                                 onRestoreTenBandDefaults = { repository.restoreDefaultTenBandPresets() }
                             )
                             DeviceSettingsGroupedSection(
@@ -315,10 +393,13 @@ fun BoseControlApp(
                                 },
                                 onShare = { text -> shareText(context, text) }
                             )
-                            if (adState.adsEnabled) {
-                                AdPreferencesGroupedSection(
+                            if (proState.isPlayFlavor) {
+                                ProAndAdGroupedSection(
+                                    proState = proState,
                                     adState = adState,
-                                    onWatchRewarded = onWatchRewardedForAdFree,
+                                    onOpenPaywall = { openPaywall(null) },
+                                    onWatchRewarded = onWatchRewardedForProTrial,
+                                    onRestorePro = onRestorePro,
                                     onOpenPrivacyOptions = onOpenAdPrivacyOptions
                                 )
                             }
@@ -389,17 +470,15 @@ fun BoseControlApp(
                                 SituationPresetsSection(
                                     state = state,
                                     columns = 2,
+                                    proUnlocked = proUnlocked,
                                     onApply = { p ->
                                         repository.submitSituationPreset(p) { err ->
                                             scope.launch { snackbarHostState.showSnackbar(err) }
                                         }
                                     },
-                                    onOverwriteCurrent = { id ->
-                                        repository.overwriteSituationPresetWithCurrent(id)
-                                        scope.launch { snackbarHostState.showSnackbar("현재 설정으로 덮어쓰기 완료") }
-                                    },
-                                    onEdit = { editingPreset = it },
-                                    onAdd = { showAddPresetSheet = true },
+                                    onOverwriteCurrent = gatedOverwritePreset,
+                                    onEdit = gatedEditPreset,
+                                    onAdd = gatedAddPreset,
                                     onRestoreDefaults = { repository.restoreDefaultSituationPresets() }
                                 )
                             }
@@ -408,30 +487,27 @@ fun BoseControlApp(
                                 SoundEqSection(
                                     state = state,
                                     eqPanelMode = eqPanelMode,
+                                    proUnlocked = proUnlocked,
+                                    onOpenProPaywall = { openPaywall("10밴드 정밀 EQ") },
                                     onEqPanelModeChange = { eqPanelMode = it },
                                     onApplyEq = { eq, id ->
                                         repository.submitEq(eq, id) { err ->
                                             scope.launch { snackbarHostState.showSnackbar(err) }
                                         }
                                     },
-                                    onSaveCurrentEq = { showAddEqSheet = true },
-                                    onEditEqPreset = { editingEqPreset = it },
+                                    onSaveCurrentEq = gatedSaveCurrentEq,
+                                    onEditEqPreset = gatedEditEqPreset,
                                     onRestoreDefaults = { repository.restoreDefaultEqPresets() },
-                                    onTenBandEnabledChange = { repository.setTenBandEnabled(it) },
-                                    onTenBandAutoPreampChange = { repository.setTenBandAutoPreamp(it) },
-                                    onTenBandManualPreampChange = { repository.setTenBandManualPreamp(it) },
-                                    onTenBandLimiterChange = { repository.setTenBandLimiterEnabled(it) },
-                                    onTenBandBandChanged = { idx, db ->
-                                        repository.updateTenBandSingleBand(idx, db)
-                                    },
-                                    onSelectTenBandPreset = { repository.applyTenBandPreset(it) },
-                                    onEditTenBandPreset = { editingTenBandPreset = it },
-                                    onSaveNewTenBandPreset = { showAddTenBandSheet = true },
-                                    onOverwriteTenBandPreset = { id ->
-                                        repository.overwriteTenBandPresetWithCurrent(id)
-                                        scope.launch { snackbarHostState.showSnackbar("현재 10밴드 곡선으로 덮어쓰기 완료") }
-                                    },
-                                    onResetTenBandFlat = { repository.resetTenBandToFlat() },
+                                    onTenBandEnabledChange = gatedTenBandEnabled,
+                                    onTenBandAutoPreampChange = gatedTenBandAutoPreamp,
+                                    onTenBandManualPreampChange = gatedTenBandManualPreamp,
+                                    onTenBandLimiterChange = gatedTenBandLimiter,
+                                    onTenBandBandChanged = gatedTenBandBandChanged,
+                                    onSelectTenBandPreset = gatedSelectTenBandPreset,
+                                    onEditTenBandPreset = gatedEditTenBandPreset,
+                                    onSaveNewTenBandPreset = gatedSaveNewTenBandPreset,
+                                    onOverwriteTenBandPreset = gatedOverwriteTenBandPreset,
+                                    onResetTenBandFlat = gatedResetTenBandFlat,
                                     onRestoreTenBandDefaults = { repository.restoreDefaultTenBandPresets() }
                                 )
                             }
@@ -454,20 +530,23 @@ fun BoseControlApp(
                                     onRunAndCopy = {
                                         scope.launch {
                                             val report = repository.runDiagnostics()
-                                            copyToClipboard(context, "BoseControl 진단 로그", report)
+                                            copyToClipboard(context, "${BuildConfig.APP_DISPLAY_NAME} 진단 로그", report)
                                             snackbarHostState.showSnackbar("진단 완료 · 마스킹된 결과가 클립보드에 복사되었습니다.")
                                         }
                                     },
                                     onCopy = { text ->
-                                        copyToClipboard(context, "BoseControl 진단 로그", text)
+                                        copyToClipboard(context, "${BuildConfig.APP_DISPLAY_NAME} 진단 로그", text)
                                         scope.launch { snackbarHostState.showSnackbar("클립보드에 복사됨") }
                                     },
                                     onShare = { text -> shareText(context, text) }
                                 )
-                                if (adState.adsEnabled) {
-                                    AdPreferencesGroupedSection(
+                                if (proState.isPlayFlavor) {
+                                    ProAndAdGroupedSection(
+                                        proState = proState,
                                         adState = adState,
-                                        onWatchRewarded = onWatchRewardedForAdFree,
+                                        onOpenPaywall = { openPaywall(null) },
+                                        onWatchRewarded = onWatchRewardedForProTrial,
+                                        onRestorePro = onRestorePro,
                                         onOpenPrivacyOptions = onOpenAdPrivacyOptions
                                     )
                                 }
@@ -580,6 +659,23 @@ fun BoseControlApp(
             onOpenReleasePage = { updateHost.onOpenStoreOrReleasePage(it) }
         )
     }
+
+    if (showProPaywall && proState.isPlayFlavor) {
+        QctapProPaywallSheet(
+            proState = proState,
+            triggeredFeatureLabel = paywallFeatureLabel,
+            onPurchaseClick = { onPurchasePro() },
+            onWatchTrialAdClick = {
+                showProPaywall = false
+                onWatchRewardedForProTrial()
+            },
+            onRestoreClick = { onRestorePro() },
+            onDismiss = {
+                showProPaywall = false
+                paywallFeatureLabel = null
+            }
+        )
+    }
 }
 
 @Composable
@@ -587,6 +683,8 @@ private fun OneUiAiryHeader(
     profileBadge: String,
     isBusy: Boolean,
     connected: Boolean,
+    proState: ProUiState,
+    onProClick: () -> Unit,
     updateState: UpdateUiState,
     onUpdateClick: () -> Unit,
     onDeviceClick: () -> Unit,
@@ -648,6 +746,48 @@ private fun OneUiAiryHeader(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
+            if (proState.isPlayFlavor) {
+                val proBg = when {
+                    proState.isPurchased -> MaterialTheme.colorScheme.secondaryContainer
+                    proState.isTrialActive -> MaterialTheme.colorScheme.tertiaryContainer
+                    else -> MaterialTheme.colorScheme.primaryContainer
+                }
+                val proFg = when {
+                    proState.isPurchased -> MaterialTheme.colorScheme.onSecondaryContainer
+                    proState.isTrialActive -> MaterialTheme.colorScheme.onTertiaryContainer
+                    else -> MaterialTheme.colorScheme.primary
+                }
+                Surface(
+                    onClick = onProClick,
+                    shape = CircleShape,
+                    color = proBg
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = if (proState.isPurchased) Icons.Rounded.Verified else Icons.Rounded.WorkspacePremium,
+                            contentDescription = "QCTap Pro",
+                            tint = proFg,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = when {
+                                proState.isPurchased -> "PRO"
+                                proState.isTrialActive -> "체험중"
+                                else -> "PRO"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = proFg,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+
             TopBarUpdateButton(
                 updateState = updateState,
                 onClick = onUpdateClick
@@ -1216,6 +1356,7 @@ private fun EarbudBatteryMiniPill(text: String) {
 private fun SituationPresetsSection(
     state: HeadphoneUiState,
     columns: Int,
+    proUnlocked: Boolean,
     onApply: (SituationPreset) -> Unit,
     onOverwriteCurrent: (String) -> Unit,
     onEdit: (SituationPreset) -> Unit,
@@ -1241,9 +1382,13 @@ private fun SituationPresetsSection(
                     onClick = onAdd,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                 ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(2.dp))
-                    Text("추가", style = MaterialTheme.typography.labelMedium)
+                    Icon(
+                        if (proUnlocked) Icons.Rounded.Add else Icons.Rounded.Lock,
+                        contentDescription = null,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Spacer(Modifier.width(3.dp))
+                    Text(if (proUnlocked) "추가" else "추가 · Pro", style = MaterialTheme.typography.labelMedium)
                 }
                 TextButton(
                     onClick = onRestoreDefaults,
@@ -1430,6 +1575,8 @@ private fun presetIcon(key: String): ImageVector = when (key) {
 private fun SoundEqSection(
     state: HeadphoneUiState,
     eqPanelMode: EqPanelMode,
+    proUnlocked: Boolean,
+    onOpenProPaywall: () -> Unit,
     onEqPanelModeChange: (EqPanelMode) -> Unit,
     onApplyEq: (EqSettings, String?) -> Unit,
     onSaveCurrentEq: () -> Unit,
@@ -1526,6 +1673,46 @@ private fun SoundEqSection(
         }
 
         if (effectiveMode == EqPanelMode.PRECISION_10_BAND) {
+            if (!proUnlocked) {
+                Surface(
+                    onClick = onOpenProPaywall,
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.WorkspacePremium,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(19.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "10밴드 정밀 EQ는 QCTap Pro 기능입니다",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = "프리뷰를 둘러보거나 탭하여 평생 잠금 해제 · 24시간 무료 체험",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Rounded.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
             TenBandPrecisionEqPanel(
                 enabled = state.tenBandEnabled,
                 autoPreamp = state.tenBandAutoPreamp,
@@ -2001,14 +2188,17 @@ private fun DiagnosticsGroupedSection(
 }
 
 @Composable
-private fun AdPreferencesGroupedSection(
+private fun ProAndAdGroupedSection(
+    proState: ProUiState,
     adState: AdUiState,
+    onOpenPaywall: () -> Unit,
     onWatchRewarded: () -> Unit,
+    onRestorePro: () -> Unit,
     onOpenPrivacyOptions: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-            text = "광고 및 개인정보",
+            text = "QCTap Pro 및 광고 설정",
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2023,53 +2213,99 @@ private fun AdPreferencesGroupedSection(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (adState.isAdFree) "광고 숨김 적용 중" else "24시간 광고 숨기기",
+                        text = when {
+                            proState.isPurchased -> "QCTap Pro 평생 라이선스 활성"
+                            proState.isTrialActive -> "24시간 Pro 무료 체험 중"
+                            else -> "QCTap Pro (1회 영구 결제)"
+                        },
                         style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.Medium
+                        fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = adState.adFreeRemainingText
-                            ?: "짧은 광고를 1회 시청하면 24시간 동안 하단 배너가 숨겨집니다.",
+                        text = when {
+                            proState.isPurchased -> "모든 광고가 영구 제거되었고 10밴드 EQ · 위젯 · 커스텀 프리셋이 잠금 해제되었습니다."
+                            proState.isTrialActive -> proState.trialRemainingText
+                                ?: "24시간 동안 광고 없이 모든 Pro 기능을 사용할 수 있습니다."
+                            else -> "광고 영구 제거 · 10밴드 정밀 EQ · 홈 화면 위젯 · 무제한 커스텀 프리셋 (${proState.ctaPriceText})"
+                        },
                         style = MaterialTheme.typography.bodySmall,
-                        color = if (adState.isAdFree) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+                        color = if (proState.hasProAccess) {
+                            MaterialTheme.colorScheme.secondary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
                     )
                 }
             }
 
-            Button(
-                onClick = onWatchRewarded,
-                shape = CircleShape,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Rounded.PlayCircleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    if (adState.isAdFree) "짧은 광고 1회 보고 24시간 연장"
-                    else "짧은 광고 1회 보고 24시간 광고 숨기기"
-                )
-            }
+            if (!proState.isPurchased) {
+                Button(
+                    onClick = onOpenPaywall,
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("QCTap Pro 평생 잠금 해제 (${proState.ctaPriceText})")
+                }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                FilledTonalButton(
+                    onClick = onWatchRewarded,
+                    shape = CircleShape,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.PlayCircleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        if (proState.isTrialActive) "짧은 광고 1회 보고 24시간 Pro 체험 연장"
+                        else "짧은 광고 1회 보고 24시간 Pro 무료 체험"
+                    )
+                }
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("광고 개인화 설정", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                    Text(
-                        text = if (adState.privacyOptionsRequired) {
-                            "Google UMP 광고 동의 설정을 변경할 수 있습니다."
-                        } else {
-                            "현재 지역 광고 개인화 및 동의 옵션 관리"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                Text(
+                    text = if (proState.isStoreReady) {
+                        "기기 변경 · 재설치 시 Google Play 구매 내역을 복원합니다."
+                    } else {
+                        "Google Play 결제 연결 대기 중 · 기기 변경 시 구매 복원 가능"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onRestorePro) {
+                    Text("구매 복원", style = MaterialTheme.typography.labelMedium)
                 }
-                FilledTonalButton(onClick = onOpenPrivacyOptions, shape = CircleShape) {
-                    Text("설정")
+            }
+
+            if (adState.adsEnabled && !proState.isPurchased) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("광고 개인화 설정", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        Text(
+                            text = if (adState.privacyOptionsRequired) {
+                                "Google UMP 광고 동의 설정을 변경할 수 있습니다."
+                            } else {
+                                "현재 지역 광고 개인화 및 동의 옵션 관리"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    FilledTonalButton(onClick = onOpenPrivacyOptions, shape = CircleShape) {
+                        Text("설정")
+                    }
                 }
             }
         }

@@ -62,8 +62,8 @@ android {
         applicationId 'com.bosecontrol'
         minSdk 24
         targetSdk 34
-        versionCode 11
-        versionName '0.5.3'
+        versionCode 12
+        versionName '0.6.0'
 
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         vectorDrawables {
@@ -184,9 +184,10 @@ dependencies {
     implementation 'androidx.compose.material:material-icons-extended'
     implementation 'com.google.android.material:material:1.12.0'
 
-    // Google Mobile Ads (AdMob) + UMP Consent SDK — ONLY bundled in Play flavor
+    // Google Mobile Ads (AdMob), UMP Consent, and Play Billing v7 — ONLY bundled in Play flavor
     playImplementation 'com.google.android.gms:play-services-ads:23.6.0'
     playImplementation 'com.google.android.ump:user-messaging-platform:3.1.0'
+    playImplementation 'com.android.billingclient:billing-ktx:7.1.1'
 
     debugImplementation 'androidx.compose.ui:ui-tooling'
 
