@@ -1,4 +1,4 @@
-# QCTap — Google Play 스토어 정식 출시 실전 가이드 (`v0.5.2`)
+# QCTap — Google Play 스토어 정식 출시 실전 가이드 (`v0.5.3`)
 
 최종 확정된 Google Play 출시 브랜드 **`QCTap` (`com.qctap.app`)** `.aab` 번들을 Play Console에 바로 등록·심사 통과하고 AdMob 수익화를 시작하기 위한 최종 복붙용 런칭 패키지입니다.
 
@@ -14,10 +14,16 @@
 
 ### 준비된 스토어 제출 폴더 & 필수 그래픽 에셋
 - **로컬 일괄 제출 폴더:** `release-dist\store-submission\`
-  - Google Play 업로드용 AAB: `QCTap-v0.5.2-play-release.aab`
-  - 삼성 갤럭시 스토어 무료 선출시용 APK: `QCTap-v0.5.2-play-galaxy-signed.apk`
+  - Google Play 업로드용 AAB: `QCTap-v0.5.3-play-release.aab` *(실 AdMob 운영 ID 내장)*
+  - 삼성 갤럭시 스토어 무료 선출시용 APK: `QCTap-v0.5.3-play-galaxy-signed.apk` *(실 AdMob 운영 ID 내장)*
   - 고해상도 앱 아이콘 (`512×512` PNG, 안 D `QC Bold Mark`): `qctap-icon-512.png` (`docs/store-assets/qctap-icon-512.png`)
   - Google Play 그래픽 이미지 (`1024×500` PNG, 배너 2 `One UI 클린 블루`): `qctap-feature-1024x500.png` (`docs/store-assets/qctap-feature-1024x500.png`)
+
+### Google AdMob 운영 연동 현황
+- **AdMob 앱 (`QCTap`) & 광고 단위 2종(`QCTap_Bottom_Banner`, `QCTap_Rewarded_Hide24h`) 생성 및 `docs/app-ads.txt` 실 게시자 ID(`pub-8216504797843573`) 반영 완료!**
+- **결제 프로필 등록 완료 → 구글 계정 확인 진행 중(보통 24시간 내 완료).**
+- **스토어 정식 출시 후 AdMob 콘솔(`앱 설정 > 앱 스토어`)에서 Google Play / 갤럭시 스토어 링크를 연결해 주세요.**
+- *(주의: 실광고 ID가 들어간 빌드를 테스트할 때 개발자 본인이 자기 광고를 직접 클릭하면 무효 트래픽 정책 위반으로 AdMob 계정이 제한될 수 있으므로 절대 자가 클릭하지 마세요.)*
 
 ---
 
@@ -118,7 +124,7 @@ Google Play 신규 개인 계정 14일 비공개 테스트(12명)를 기다리�
 1. **Samsung Galaxy Store Seller Portal 접속 & 무료 개인 판매자 가입** (`https://seller.samsungapps.com`, 삼성 계정 로그인 → 등록비 무료)
 2. **새 앱 추가 (`Add New Application`) → Android 선택 → 기본 언어(한국어 / English) 설정**
 3. **바이너리 업로드 (`Binary` 탭):**
-   - `release-dist\store-submission\QCTap-v0.5.2-play-galaxy-signed.apk` 업로드 (`com.qctap.app`, `versionCode=10`, `v1+v2+v3` 서명·`zipalign` 검증 완료, `REQUEST_INSTALL_PACKAGES` 0건)
+   - `release-dist\store-submission\QCTap-v0.5.3-play-galaxy-signed.apk` 업로드 (`com.qctap.app`, `versionCode=11`, 실 AdMob ID 내장, `v1+v2+v3` 서명·`zipalign` 검증 완료, `REQUEST_INSTALL_PACKAGES` 0건)
    - 지원 기기: 자동(Android 7.0+ / API 24+, Z 폴드·갤럭시 탭 포함)
 4. **앱 정보 & 그래픽 입력 (`App Information` 탭):**
    - 앱 제목: `QCTap - 보스(Bose) 원탭 컨트롤러` / `QCTap: Fast Control for Bose` (반려 시 제목 B 사용)
@@ -128,21 +134,21 @@ Google Play 신규 개인 계정 14일 비공개 테스트(12명)를 기다리�
    - 개인정보처리방침 URL: `https://soccer8199-code.github.io/bose-control-android/privacy-policy.html`
    - 웹사이트 URL: `https://soccer8199-code.github.io/bose-control-android/`
    - 광고 포함 여부: **예** (AdMob 배너 + 선택형 보상형)
-5. **심사 제출 (`Submit`):** 보통 **2~5영업일** 내 심사 완료 후 갤럭시 스토어 정식 노출! *(이후 AdMob 실 ID로 교체해 재빌드·업데이트 배포)*
+5. **심사 제출 (`Submit`):** 보통 **2~5영업일** 내 심사 완료 후 갤럭시 스토어 정식 노출! *(출시 후 AdMob 콘솔에서 스토어 앱 연결 완료)*
 
 ---
 
 ## 3. 신규 개인 개발자 계정 14일 비공개 테스트(12명) 통과 체크리스트
 
 1. [ ] **Play Console 앱 만들기** → 패키지명 `com.qctap.app` 확인
-2. [ ] **앱 서명(Play App Signing)** 활성화 후 첫 업로드를 `QCTap-v0.5.2-play-release.aab` (전용 업로드 키 `qctap-play-upload.jks` 서명)로 진행
+2. [ ] **앱 서명(Play App Signing)** 활성화 후 첫 업로드를 `QCTap-v0.5.3-play-release.aab` (전용 업로드 키 `qctap-play-upload.jks` 서명, 실 AdMob ID 내장)로 진행
 3. [ ] **스토어 등록정보 + 그래픽 에셋 준비:**
    - 앱 아이콘 `512×512 PNG`, 그래픽 이미지 `1024×500 PNG`
    - 휴대전화 스크린샷 최소 2장 + 태블릿(7"/10") 스크린샷 2장 (폴드 펼침/탭 S9 울트라 2패널 UI 강조)
 4. [ ] **비공개 테스트 트랙(Closed Testing)** 생성 → 테스터 이메일 12명 이상(권장 15~20명, 중도 이탈 대비) 등록
 5. [ ] **14일 연속 옵트인 유지:** 12명 이상이 옵트인 링크 수락 후 앱 설치, 14일 동안 유지하며 최소 1회 버전 업데이트(`versionCode` +1) 배포 권장
 6. [ ] **프로덕션 액세스 신청 설문 작성:** 테스터 피드백 반영 내역(멀티모델 프로브 안정화, 위젯 레이아웃 개선 등) 구체적 기술
-7. [ ] **AdMob 실 ID 전환 & `app-ads.txt` 검증** 후 프로덕션 정식 배포!
+7. [ ] **스토어 정식 출시 후 AdMob에서 앱-스토어 연결 & `app-ads.txt` 크롤링 검증 확인!**
 
 ---
 
