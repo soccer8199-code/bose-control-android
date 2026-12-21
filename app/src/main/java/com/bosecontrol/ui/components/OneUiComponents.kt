@@ -1,0 +1,835 @@
+package com.bosecontrol.ui.components
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.NoiseAware
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.bosecontrol.bmap.protocol.EqCurveMath
+import com.bosecontrol.bmap.protocol.EqSettings
+import com.bosecontrol.bmap.protocol.SpatialMode
+import com.bosecontrol.bmap.widget.AncBarLogic
+import com.bosecontrol.ui.theme.OneUiTokens
+import com.bosecontrol.ui.theme.tabular
+
+/**
+ * Custom Bose QuietComfort Ultra 2 over-ear headphone silhouette drawn cleanly on Canvas.
+ */
+@Composable
+fun HeadphoneSilhouetteCanvas(
+    connected: Boolean,
+    ancLevel: Int,
+    modifier: Modifier = Modifier
+) {
+    val primary = MaterialTheme.colorScheme.primary
+    val onSurface = MaterialTheme.colorScheme.onSurface
+    val surfaceVariant = MaterialTheme.colorScheme.surfaceVariant
+    val subtleText = MaterialTheme.colorScheme.onSurfaceVariant
+
+    val rimColor by animateColorAsState(
+        targetValue = if (connected) primary else subtleText.copy(alpha = 0.55f),
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "headphoneRim"
+    )
+    val bodyColor = onSurface.copy(alpha = if (connected) 0.88f else 0.45f)
+    val cushionColor = surfaceVariant
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val cx = w * 0.5f
+
+        // Subtle ambient acoustic halo when connected
+        if (connected) {
+            val haloAlpha = 0.08f + (ancLevel.coerceIn(0, 10) / 10f) * 0.10f
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(primary.copy(alpha = haloAlpha), Color.Transparent),
+                    center = Offset(cx, h * 0.56f),
+                    radius = w * 0.52f
+                ),
+                radius = w * 0.52f,
+                center = Offset(cx, h * 0.56f)
+            )
+        }
+
+        // Sculpted outer headband arch (QC Ultra wide smooth silhouette)
+        val bandStroke = w * 0.085f
+        val archRectTop = h * 0.10f
+        val archRectHeight = h * 0.68f
+        val archLeft = w * 0.16f
+        val archWidth = w * 0.68f
+        drawArc(
+            color = bodyColor,
+            startAngle = 192f,
+            sweepAngle = 156f,
+            useCenter = false,
+            topLeft = Offset(archLeft, archRectTop),
+            size = Size(archWidth, archRectHeight),
+            style = Stroke(width = bandStroke, cap = StrokeCap.Round)
+        )
+
+        // Subtle metallic highlight along upper headband ridge
+        drawArc(
+            color = rimColor.copy(alpha = if (connected) 0.65f else 0.25f),
+            startAngle = 212f,
+            sweepAngle = 116f,
+            useCenter = false,
+            topLeft = Offset(archLeft + bandStroke * 0.18f, archRectTop + bandStroke * 0.12f),
+            size = Size(archWidth - bandStroke * 0.36f, archRectHeight - bandStroke * 0.24f),
+            style = Stroke(width = bandStroke * 0.22f, cap = StrokeCap.Round)
+        )
+
+        // Signature QC Ultra tapered metallic yokes
+        val yokeWidth = w * 0.042f
+        drawLine(
+            color = rimColor.copy(alpha = 0.85f),
+            start = Offset(w * 0.185f, h * 0.45f),
+            end = Offset(w * 0.225f, h * 0.57f),
+            strokeWidth = yokeWidth,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = rimColor.copy(alpha = 0.85f),
+            start = Offset(w * 0.815f, h * 0.45f),
+            end = Offset(w * 0.775f, h * 0.57f),
+            strokeWidth = yokeWidth,
+            cap = StrokeCap.Round
+        )
+
+        // Left & right sculpted over-ear cups
+        val cupW = w * 0.20f
+        val cupH = h * 0.34f
+        val cupTop = h * 0.52f
+        val cupRadius = CornerRadius(cupW * 0.50f, cupW * 0.50f)
+
+        // Left outer shell
+        drawRoundRect(
+            color = bodyColor,
+            topLeft = Offset(w * 0.13f, cupTop),
+            size = Size(cupW, cupH),
+            cornerRadius = cupRadius
+        )
+        // Left plush inner cushion
+        drawRoundRect(
+            color = cushionColor,
+            topLeft = Offset(w * 0.27f, cupTop + h * 0.025f),
+            size = Size(w * 0.09f, cupH - h * 0.05f),
+            cornerRadius = CornerRadius(w * 0.045f, w * 0.045f)
+        )
+        // Left acoustic accent bar
+        drawLine(
+            color = rimColor,
+            start = Offset(w * 0.19f, cupTop + cupH * 0.28f),
+            end = Offset(w * 0.19f, cupTop + cupH * 0.72f),
+            strokeWidth = w * 0.022f,
+            cap = StrokeCap.Round
+        )
+
+        // Right outer shell
+        drawRoundRect(
+            color = bodyColor,
+            topLeft = Offset(w * 0.87f - cupW, cupTop),
+            size = Size(cupW, cupH),
+            cornerRadius = cupRadius
+        )
+        // Right plush inner cushion
+        drawRoundRect(
+            color = cushionColor,
+            topLeft = Offset(w * 0.64f, cupTop + h * 0.025f),
+            size = Size(w * 0.09f, cupH - h * 0.05f),
+            cornerRadius = CornerRadius(w * 0.045f, w * 0.045f)
+        )
+        // Right acoustic accent bar
+        drawLine(
+            color = rimColor,
+            start = Offset(w * 0.81f, cupTop + cupH * 0.28f),
+            end = Offset(w * 0.81f, cupTop + cupH * 0.72f),
+            strokeWidth = w * 0.022f,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+/**
+ * Samsung One UI 7 Quick Panel-style thick tactile capsule slider for ANC (0..10).
+ * Supports both direct tap and horizontal drag with spring fill animation and haptic step ticks.
+ */
+@Composable
+fun OneUiAncCapsuleSlider(
+    level: Int,
+    onLevelCommitted: (Int) -> Unit,
+    onPreviewChanged: (Int) -> Unit = {},
+    modifier: Modifier = Modifier,
+    height: Dp = 50.dp
+) {
+    val haptic = LocalHapticFeedback.current
+    var liveLevel by remember(level) { mutableIntStateOf(AncBarLogic.clampAnc(level)) }
+    var isDragging by remember { mutableStateOf(false) }
+    var barSize by remember { mutableStateOf(IntSize.Zero) }
+
+    val targetFraction = (liveLevel / AncBarLogic.MAX_ANC.toFloat()).coerceIn(0f, 1f)
+    val animatedFraction by animateFloatAsState(
+        targetValue = targetFraction,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "ancFillFraction"
+    )
+
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val activeFillColor = MaterialTheme.colorScheme.primary
+    val onActiveColor = MaterialTheme.colorScheme.onPrimary
+    val inactiveDotColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f)
+    val activeDotColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.42f)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(height / 2))
+            .background(trackColor)
+            .onSizeChanged { barSize = it }
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    val width = barSize.width.coerceAtLeast(1)
+                    val chosen = AncBarLogic.fractionToAncLevel(offset.x / width.toFloat())
+                    if (chosen != liveLevel) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                    liveLevel = chosen
+                    onPreviewChanged(chosen)
+                    onLevelCommitted(chosen)
+                }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { startOffset ->
+                        isDragging = true
+                        val width = barSize.width.coerceAtLeast(1)
+                        val chosen = AncBarLogic.fractionToAncLevel(startOffset.x / width.toFloat())
+                        if (chosen != liveLevel) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            liveLevel = chosen
+                            onPreviewChanged(chosen)
+                        }
+                    },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        val width = barSize.width.coerceAtLeast(1)
+                        val chosen = AncBarLogic.fractionToAncLevel(change.position.x / width.toFloat())
+                        if (chosen != liveLevel) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            liveLevel = chosen
+                            onPreviewChanged(chosen)
+                        }
+                    },
+                    onDragEnd = {
+                        isDragging = false
+                        onLevelCommitted(liveLevel)
+                    },
+                    onDragCancel = {
+                        isDragging = false
+                        liveLevel = AncBarLogic.clampAnc(level)
+                        onPreviewChanged(liveLevel)
+                    }
+                )
+            }
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val h = size.height
+            val w = size.width
+            val minPillWidth = h // keep left cap perfectly round even at level 0
+            val fillW = minPillWidth + (w - minPillWidth) * animatedFraction
+
+            // Filled capsule
+            drawRoundRect(
+                color = if (liveLevel == 0) activeFillColor.copy(alpha = 0.25f) else activeFillColor,
+                topLeft = Offset.Zero,
+                size = Size(fillW, h),
+                cornerRadius = CornerRadius(h / 2f, h / 2f)
+            )
+
+            // Subtle 0..10 detent dots along track
+            val inset = h * 0.5f
+            val span = (w - inset * 2f).coerceAtLeast(1f)
+            for (step in 1..10) {
+                val x = inset + (step / 10f) * span
+                val isInsideFill = x <= fillW - h * 0.18f
+                val isCurrent = step == liveLevel
+                val radius = if (isCurrent) 3.2.dp.toPx() else 1.8.dp.toPx()
+                drawCircle(
+                    color = when {
+                        isCurrent && liveLevel > 0 -> onActiveColor.copy(alpha = 0.92f)
+                        isInsideFill -> activeDotColor
+                        else -> inactiveDotColor
+                    },
+                    radius = radius,
+                    center = Offset(x, h * 0.5f)
+                )
+            }
+        }
+
+        // Leading icon inside the left capsule head
+        Box(
+            modifier = Modifier
+                .size(height)
+                .align(Alignment.CenterStart),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.NoiseAware,
+                contentDescription = null,
+                tint = if (liveLevel > 0) onActiveColor else MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+/**
+ * One UI 7 3-segment capsule control for Spatial / Immersive Audio (Off | Still | Motion).
+ */
+@Composable
+fun OneUiSpatialSegmentedPill(
+    selected: SpatialMode,
+    onSelect: (SpatialMode) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(44.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            SpatialMode.entries.forEach { mode ->
+                val isSelected = selected == mode
+                val bg by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "spatialBg_${mode.name}"
+                )
+                val fg by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "spatialFg_${mode.name}"
+                )
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(bg)
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelect(mode)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = mode.shortLabelKo,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = fg,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Clean One UI pill toggle button with spring color animation (for Wind Block & ActiveSense).
+ */
+@Composable
+fun OneUiTogglePill(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    icon: ImageVector,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    val bgColor by animateColorAsState(
+        targetValue = if (checked) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+        },
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "toggleBg_$title"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (checked) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "toggleIcon_$title"
+    )
+    val titleColor by animateColorAsState(
+        targetValue = if (checked) {
+            MaterialTheme.colorScheme.onPrimaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "toggleTitle_$title"
+    )
+
+    Surface(
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onCheckedChange(!checked)
+        },
+        shape = RoundedCornerShape(OneUiTokens.PillCorner),
+        color = bgColor,
+        modifier = modifier
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (checked) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                        } else {
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(18.dp))
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = titleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = if (checked) "켜짐" else subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Live 3-band Cubic Bézier EQ Curve visualizer (allEQ / QuietRebellion inspired)
+ * with spring-animated morphing across EQ presets.
+ */
+@Composable
+fun OneUiEqCurveVisualizer(
+    eq: EqSettings,
+    modifier: Modifier = Modifier,
+    height: Dp = 156.dp
+) {
+    val animBass by animateFloatAsState(
+        targetValue = eq.bass.toFloat(),
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "eqCurveBass"
+    )
+    val animMid by animateFloatAsState(
+        targetValue = eq.mid.toFloat(),
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "eqCurveMid"
+    )
+    val animTreble by animateFloatAsState(
+        targetValue = eq.treble.toFloat(),
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "eqCurveTreble"
+    )
+
+    val primary = MaterialTheme.colorScheme.primary
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val guideColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.24f)
+    val subtleBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    val axisTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(subtleBg)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(height - 32.dp)
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val zeroY = EqCurveMath.levelToNormalizedY(0f) * h
+                val topGuideY = EqCurveMath.levelToNormalizedY(10f) * h
+                val bottomGuideY = EqCurveMath.levelToNormalizedY(-10f) * h
+
+                // Subtle top/bottom range lines
+                drawLine(
+                    color = guideColor.copy(alpha = 0.14f),
+                    start = Offset(0f, topGuideY),
+                    end = Offset(w, topGuideY),
+                    strokeWidth = 1.dp.toPx()
+                )
+                drawLine(
+                    color = guideColor.copy(alpha = 0.14f),
+                    start = Offset(0f, bottomGuideY),
+                    end = Offset(w, bottomGuideY),
+                    strokeWidth = 1.dp.toPx()
+                )
+
+                // Dashed 0 dB center guide line
+                drawLine(
+                    color = guideColor,
+                    start = Offset(0f, zeroY),
+                    end = Offset(w, zeroY),
+                    strokeWidth = 1.2.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 10f), 0f)
+                )
+
+                // Vertical faint frequency grid lines at Bass / Mid / Treble
+                listOf(EqCurveMath.BASS_X, EqCurveMath.MID_X, EqCurveMath.TREBLE_X).forEach { nx ->
+                    drawLine(
+                        color = guideColor.copy(alpha = 0.14f),
+                        start = Offset(nx * w, topGuideY),
+                        end = Offset(nx * w, bottomGuideY),
+                        strokeWidth = 1.dp.toPx()
+                    )
+                }
+
+                // Cubic Bézier path
+                val segments = EqCurveMath.buildCubicSegments(animBass, animMid, animTreble)
+                val strokePath = Path().apply {
+                    val first = segments.first().p0
+                    moveTo(first.x * w, first.y * h)
+                    for (seg in segments) {
+                        cubicTo(
+                            seg.c1.x * w, seg.c1.y * h,
+                            seg.c2.x * w, seg.c2.y * h,
+                            seg.p1.x * w, seg.p1.y * h
+                        )
+                    }
+                }
+
+                // Gradient fill under the curve
+                val fillPath = Path().apply {
+                    addPath(strokePath)
+                    lineTo(w, h)
+                    lineTo(0f, h)
+                    close()
+                }
+                drawPath(
+                    path = fillPath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            primary.copy(alpha = 0.24f),
+                            primary.copy(alpha = 0.05f),
+                            Color.Transparent
+                        ),
+                        startY = topGuideY,
+                        endY = h
+                    )
+                )
+
+                // Main smooth curve stroke
+                drawPath(
+                    path = strokePath,
+                    color = primary,
+                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
+
+                // Band anchor node dots (Bass, Mid, Treble)
+                val anchors = listOf(
+                    EqCurveMath.BASS_X to EqCurveMath.levelToNormalizedY(animBass),
+                    EqCurveMath.MID_X to EqCurveMath.levelToNormalizedY(animMid),
+                    EqCurveMath.TREBLE_X to EqCurveMath.levelToNormalizedY(animTreble)
+                )
+                anchors.forEach { (nx, ny) ->
+                    val center = Offset(nx * w, ny * h)
+                    drawCircle(color = primary.copy(alpha = 0.20f), radius = 9.dp.toPx(), center = center)
+                    drawCircle(color = surfaceColor, radius = 5.5.dp.toPx(), center = center)
+                    drawCircle(color = primary, radius = 3.5.dp.toPx(), center = center)
+                }
+            }
+
+            // Crisp tabular dB scale labels on left edge
+            Text(
+                "+10",
+                style = MaterialTheme.typography.labelSmall.tabular(),
+                color = axisTextColor.copy(alpha = 0.65f),
+                modifier = Modifier.align(Alignment.TopStart)
+            )
+            Text(
+                "0 dB",
+                style = MaterialTheme.typography.labelSmall.tabular(),
+                color = axisTextColor.copy(alpha = 0.65f),
+                modifier = Modifier.align(Alignment.CenterStart)
+            )
+            Text(
+                "-10",
+                style = MaterialTheme.typography.labelSmall.tabular(),
+                color = axisTextColor.copy(alpha = 0.65f),
+                modifier = Modifier.align(Alignment.BottomStart)
+            )
+        }
+
+        // Frequency band axis labels
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            EqBandAxisLabel("저음 · Bass", eq.bass)
+            EqBandAxisLabel("중음 · Mid", eq.mid)
+            EqBandAxisLabel("고음 · Treble", eq.treble)
+        }
+    }
+}
+
+@Composable
+private fun EqBandAxisLabel(title: String, value: Int) {
+    val formatted = if (value > 0) "+$value" else "$value"
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            title,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            formatted,
+            style = MaterialTheme.typography.labelSmall.tabular(),
+            fontWeight = FontWeight.Bold,
+            color = if (value != 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/**
+ * Bidirectional center-zero One UI capsule slider for -10..+10 EQ bands with haptic ticks.
+ */
+@Composable
+fun OneUiBandCapsuleSlider(
+    label: String,
+    value: Int,
+    onPreviewChanged: (Int) -> Unit = {},
+    onValueCommitted: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    var liveValue by remember(value) { mutableIntStateOf(value.coerceIn(-10, 10)) }
+    var barSize by remember { mutableStateOf(IntSize.Zero) }
+
+    val animLevel by animateFloatAsState(
+        targetValue = liveValue.toFloat(),
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "eqBand_$label"
+    )
+
+    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val primary = MaterialTheme.colorScheme.primary
+    val centerMark = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+    val thumbColor = MaterialTheme.colorScheme.surface
+
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Medium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.width(66.dp)
+        )
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(36.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(trackColor)
+                .onSizeChanged { barSize = it }
+                .pointerInput(Unit) {
+                    detectTapGestures { offset ->
+                        val w = barSize.width.coerceAtLeast(1)
+                        val next = AncBarLogic.fractionToEqLevel(offset.x / w.toFloat())
+                        if (next != liveValue) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                        liveValue = next
+                        onPreviewChanged(next)
+                        onValueCommitted(next)
+                    }
+                }
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { start ->
+                            val w = barSize.width.coerceAtLeast(1)
+                            val next = AncBarLogic.fractionToEqLevel(start.x / w.toFloat())
+                            if (next != liveValue) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                liveValue = next
+                                onPreviewChanged(next)
+                            }
+                        },
+                        onHorizontalDrag = { change, _ ->
+                            change.consume()
+                            val w = barSize.width.coerceAtLeast(1)
+                            val next = AncBarLogic.fractionToEqLevel(change.position.x / w.toFloat())
+                            if (next != liveValue) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                liveValue = next
+                                onPreviewChanged(next)
+                            }
+                        },
+                        onDragEnd = { onValueCommitted(liveValue) },
+                        onDragCancel = {
+                            liveValue = value.coerceIn(-10, 10)
+                            onPreviewChanged(liveValue)
+                        }
+                    )
+                }
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width
+                val h = size.height
+                val inset = h * 0.5f
+                val span = (w - inset * 2f).coerceAtLeast(1f)
+                val centerX = inset + span * 0.5f
+                val targetX = inset + ((animLevel + 10f) / 20f) * span
+
+                // Center zero tick
+                drawLine(
+                    color = centerMark,
+                    start = Offset(centerX, h * 0.26f),
+                    end = Offset(centerX, h * 0.74f),
+                    strokeWidth = 1.5.dp.toPx(),
+                    cap = StrokeCap.Round
+                )
+
+                // Bidirectional active bar growing from center
+                if (kotlin.math.abs(targetX - centerX) > 1f) {
+                    val left = minOf(centerX, targetX)
+                    val barW = kotlin.math.abs(targetX - centerX)
+                    drawRoundRect(
+                        color = primary.copy(alpha = 0.85f),
+                        topLeft = Offset(left, h * 0.16f),
+                        size = Size(barW, h * 0.68f),
+                        cornerRadius = CornerRadius(h * 0.34f, h * 0.34f)
+                    )
+                }
+
+                // Smooth tactile pill thumb
+                drawCircle(
+                    color = primary,
+                    radius = h * 0.34f,
+                    center = Offset(targetX, h * 0.5f)
+                )
+                drawCircle(
+                    color = thumbColor,
+                    radius = h * 0.18f,
+                    center = Offset(targetX, h * 0.5f)
+                )
+            }
+        }
+
+        Text(
+            text = if (liveValue > 0) "+$liveValue" else "$liveValue",
+            style = MaterialTheme.typography.labelLarge.tabular(),
+            fontWeight = FontWeight.Bold,
+            color = if (liveValue != 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.width(34.dp)
+        )
+    }
+}
+
+/**
+ * Clean Samsung One UI 7 grouped card container floating over the neutral canvas.
+ */
+@Composable
+fun OneUiGroupedCard(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = OneUiTokens.GroupCorner,
+    contentPadding: PaddingValues = PaddingValues(18.dp),
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(cornerRadius),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(contentPadding),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content
+        )
+    }
+}

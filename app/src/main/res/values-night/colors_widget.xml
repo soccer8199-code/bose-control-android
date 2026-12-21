@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Samsung One UI 7 Dark fallback (API 24-30) -->
+    <color name="widget_bg_surface">#EB191B21</color>
+    <color name="widget_border">#1FFFFFFF</color>
+    <color name="widget_text_primary">#F4F6FA</color>
+    <color name="widget_text_secondary">#A1A9B8</color>
+    <color name="widget_chip_bg">#272B35</color>
+    <color name="widget_chip_inactive_text">#E7ECF5</color>
+    <color name="widget_track_bg">#2B2F3A</color>
+    <color name="widget_accent">#59A9FF</color>
+    <color name="widget_accent_soft">#16355A</color>
+    <color name="widget_chip_active_text">#042244</color>
+    <color name="widget_connected_dot">#34D399</color>
+    <color name="widget_busy_dot">#FBBF24</color>
+    <color name="widget_idle_dot">#788296</color>
+</resources>

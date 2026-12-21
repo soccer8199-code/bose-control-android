@@ -2,23 +2,33 @@ package com.bosecontrol.ui.components
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.bosecontrol.bmap.diag.PrivacyMasker
 import com.bosecontrol.bmap.preset.EqPreset
 import com.bosecontrol.bmap.preset.SituationPreset
 import com.bosecontrol.bmap.protocol.AudioSettings
 import com.bosecontrol.bmap.protocol.EqSettings
 import com.bosecontrol.bmap.protocol.HeadphoneMode
 import com.bosecontrol.bmap.protocol.SpatialMode
+import com.bosecontrol.bmap.transport.LinkPolicy
+import com.bosecontrol.data.BondedDeviceItem
+import com.bosecontrol.ui.theme.OneUiTokens
+import com.bosecontrol.ui.theme.tabular
 import java.util.UUID
-import kotlin.math.roundToInt
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SituationPresetEditorDialog(
+fun SituationPresetEditorSheet(
     initial: SituationPreset?,
     currentAudio: AudioSettings,
     currentEq: EqSettings,
@@ -26,6 +36,8 @@ fun SituationPresetEditorDialog(
     onSave: (SituationPreset) -> Unit,
     onDelete: ((String) -> Unit)? = null
 ) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var shortName by remember { mutableStateOf(initial?.shortName ?: "") }
     var description by remember { mutableStateOf(initial?.description ?: "") }
@@ -37,19 +49,32 @@ fun SituationPresetEditorDialog(
     var mid by remember { mutableIntStateOf(initial?.eq?.mid ?: currentEq.mid) }
     var treble by remember { mutableIntStateOf(initial?.eq?.treble ?: currentEq.treble) }
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = {
-            Text(if (initial == null) "새 상황별 프리셋 추가" else "프리셋 편집")
-        },
-        text = {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = OneUiTokens.SheetTopCorner, topEnd = OneUiTokens.SheetTopCorner),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedButton(
+                Text(
+                    text = if (initial == null) "새 상황별 프리셋" else "프리셋 편집",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                FilledTonalButton(
                     onClick = {
                         ancLevel = currentAudio.cncLevel
                         windBlock = currentAudio.windBlock
@@ -59,228 +84,383 @@ fun SituationPresetEditorDialog(
                         mid = currentEq.mid
                         treble = currentEq.treble
                     },
-                    modifier = Modifier.fillMaxWidth()
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Text("현재 헤드폰 설정으로 채우기")
+                    Text("현재 설정 불러오기", style = MaterialTheme.typography.labelMedium)
                 }
+            }
 
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("프리셋 이름") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("프리셋 이름") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
                     value = shortName,
                     onValueChange = { shortName = it.take(6) },
-                    label = { Text("위젯 짧은 이름 (최대 6자)") },
+                    label = { Text("위젯 짧은 이름") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(0.45f)
                 )
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
                     label = { Text("설명") },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.weight(0.55f)
                 )
-
-                Text("노캔 강도 (ANC): $ancLevel / 10", style = MaterialTheme.typography.labelLarge)
-                Slider(
-                    value = ancLevel.toFloat(),
-                    onValueChange = { ancLevel = it.roundToInt().coerceIn(0, 10) },
-                    valueRange = 0f..10f,
-                    steps = 9
-                )
-
-                Text("몰입 오디오", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    SpatialMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = spatial == mode,
-                            onClick = { spatial = mode },
-                            label = { Text(mode.shortLabelKo) }
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("바람 차단 (Wind Block)")
-                    Switch(checked = windBlock, onCheckedChange = { windBlock = it })
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("ActiveSense (Aware)")
-                    Switch(checked = activeSense, onCheckedChange = { activeSense = it })
-                }
-
-                HorizontalDivider()
-                Text("3밴드 EQ (${EqSettings(bass, mid, treble).formatCompact()})", style = MaterialTheme.typography.labelLarge)
-                EqMiniSlider("저음 (Bass)", bass) { bass = it }
-                EqMiniSlider("중음 (Mid)", mid) { mid = it }
-                EqMiniSlider("고음 (Treble)", treble) { treble = it }
             }
-        },
-        confirmButton = {
-            Button(
-                enabled = name.isNotBlank(),
-                onClick = {
-                    val trimmed = name.trim()
-                    val short = shortName.trim().ifBlank { trimmed.take(4) }
-                    val modeHint = when {
-                        ancLevel == 0 || activeSense -> HeadphoneMode.AWARE
-                        ancLevel == 10 && !windBlock && spatial == SpatialMode.OFF -> HeadphoneMode.QUIET
-                        else -> HeadphoneMode.CUSTOM
-                    }
-                    onSave(
-                        SituationPreset(
-                            id = initial?.id ?: "custom_${UUID.randomUUID().toString().take(8)}",
-                            name = trimmed,
-                            shortName = short,
-                            iconKey = initial?.iconKey ?: "custom",
-                            description = description.trim().ifBlank { "사용자 프리셋" },
-                            ancLevel = ancLevel,
-                            modeHint = modeHint,
-                            windBlock = windBlock,
-                            activeSense = activeSense,
-                            spatial = spatial,
-                            eq = EqSettings(bass, mid, treble).clamped(),
-                            isBuiltIn = initial?.isBuiltIn ?: false
-                        )
-                    )
-                }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("저장")
+                Text("노이즈 캔슬링 (ANC)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "$ancLevel / 10",
+                    style = MaterialTheme.typography.titleMedium.tabular(),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
             }
-        },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            OneUiAncCapsuleSlider(
+                level = ancLevel,
+                onPreviewChanged = { ancLevel = it },
+                onLevelCommitted = { ancLevel = it },
+                height = 46.dp
+            )
+
+            Text("몰입 오디오", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            OneUiSpatialSegmentedPill(selected = spatial, onSelect = { spatial = it })
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                OneUiTogglePill(
+                    title = "바람 차단",
+                    subtitle = "꺼짐",
+                    checked = windBlock,
+                    icon = Icons.Rounded.Air,
+                    onCheckedChange = { windBlock = it },
+                    modifier = Modifier.weight(1f)
+                )
+                OneUiTogglePill(
+                    title = "ActiveSense",
+                    subtitle = "꺼짐",
+                    checked = activeSense,
+                    icon = Icons.Rounded.Hearing,
+                    onCheckedChange = { activeSense = it },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("3밴드 EQ", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Text(
+                    EqSettings(bass, mid, treble).formatCompact(),
+                    style = MaterialTheme.typography.labelLarge.tabular(),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            OneUiBandCapsuleSlider(label = "저음", value = bass, onPreviewChanged = { bass = it }, onValueCommitted = { bass = it })
+            OneUiBandCapsuleSlider(label = "중음", value = mid, onPreviewChanged = { mid = it }, onValueCommitted = { mid = it })
+            OneUiBandCapsuleSlider(label = "고음", value = treble, onPreviewChanged = { treble = it }, onValueCommitted = { treble = it })
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 if (initial != null && onDelete != null) {
-                    TextButton(
+                    OutlinedButton(
                         onClick = { onDelete(initial.id) },
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        shape = CircleShape,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
                     ) {
                         Text("삭제")
                     }
                 }
+                Spacer(Modifier.weight(1f))
                 TextButton(onClick = onDismiss) {
                     Text("취소")
                 }
+                Button(
+                    enabled = name.isNotBlank(),
+                    shape = CircleShape,
+                    onClick = {
+                        val trimmed = name.trim()
+                        val short = shortName.trim().ifBlank { trimmed.take(4) }
+                        val modeHint = when {
+                            ancLevel == 0 || activeSense -> HeadphoneMode.AWARE
+                            ancLevel == 10 && !windBlock && spatial == SpatialMode.OFF -> HeadphoneMode.QUIET
+                            else -> HeadphoneMode.CUSTOM
+                        }
+                        onSave(
+                            SituationPreset(
+                                id = initial?.id ?: "custom_${UUID.randomUUID().toString().take(8)}",
+                                name = trimmed,
+                                shortName = short,
+                                iconKey = initial?.iconKey ?: "custom",
+                                description = description.trim().ifBlank { "사용자 프리셋" },
+                                ancLevel = ancLevel,
+                                modeHint = modeHint,
+                                windBlock = windBlock,
+                                activeSense = activeSense,
+                                spatial = spatial,
+                                eq = EqSettings(bass, mid, treble).clamped(),
+                                isBuiltIn = initial?.isBuiltIn ?: false
+                            )
+                        )
+                    }
+                ) {
+                    Text("저장")
+                }
             }
         }
-    )
+    }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EqPresetEditorDialog(
+fun EqPresetEditorSheet(
     initial: EqPreset?,
     currentEq: EqSettings,
     onDismiss: () -> Unit,
     onSave: (EqPreset) -> Unit,
     onDelete: ((String) -> Unit)? = null
 ) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
     var name by remember { mutableStateOf(initial?.name ?: "") }
     var subtitle by remember { mutableStateOf(initial?.subtitle ?: "") }
     var bass by remember { mutableIntStateOf(initial?.eq?.bass ?: currentEq.bass) }
     var mid by remember { mutableIntStateOf(initial?.eq?.mid ?: currentEq.mid) }
     var treble by remember { mutableIntStateOf(initial?.eq?.treble ?: currentEq.treble) }
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = {
-            Text(if (initial == null) "현재 EQ를 프리셋으로 저장" else "EQ 프리셋 편집")
-        },
-        text = {
-            Column(
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = OneUiTokens.SheetTopCorner, topEnd = OneUiTokens.SheetTopCorner),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = if (initial == null) "현재 EQ 프리셋 저장" else "EQ 프리셋 편집",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+
+            OneUiEqCurveVisualizer(eq = EqSettings(bass, mid, treble), height = 128.dp)
+
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("EQ 프리셋 이름") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = subtitle,
+                onValueChange = { subtitle = it },
+                label = { Text("메모 / 설명") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            OneUiBandCapsuleSlider(label = "저음", value = bass, onPreviewChanged = { bass = it }, onValueCommitted = { bass = it })
+            OneUiBandCapsuleSlider(label = "중음", value = mid, onPreviewChanged = { mid = it }, onValueCommitted = { mid = it })
+            OneUiBandCapsuleSlider(label = "고음", value = treble, onPreviewChanged = { treble = it }, onValueCommitted = { treble = it })
+
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("EQ 프리셋 이름") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = subtitle,
-                    onValueChange = { subtitle = it },
-                    label = { Text("메모 / 설명") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                EqMiniSlider("저음 (Bass)", bass) { bass = it }
-                EqMiniSlider("중음 (Mid)", mid) { mid = it }
-                EqMiniSlider("고음 (Treble)", treble) { treble = it }
-            }
-        },
-        confirmButton = {
-            Button(
-                enabled = name.isNotBlank(),
-                onClick = {
-                    onSave(
-                        EqPreset(
-                            id = initial?.id ?: "eq_custom_${UUID.randomUUID().toString().take(8)}",
-                            name = name.trim(),
-                            subtitle = subtitle.trim().ifBlank { "사용자 커스텀 EQ" },
-                            eq = EqSettings(bass, mid, treble).clamped(),
-                            tip = initial?.tip,
-                            isBuiltIn = initial?.isBuiltIn ?: false
-                        )
-                    )
-                }
-            ) {
-                Text("저장")
-            }
-        },
-        dismissButton = {
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (initial != null && onDelete != null) {
-                    TextButton(
+                    OutlinedButton(
                         onClick = { onDelete(initial.id) },
-                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        shape = CircleShape,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
                     ) {
                         Text("삭제")
                     }
                 }
-                TextButton(onClick = onDismiss) {
-                    Text("취소")
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = onDismiss) { Text("취소") }
+                Button(
+                    enabled = name.isNotBlank(),
+                    shape = CircleShape,
+                    onClick = {
+                        onSave(
+                            EqPreset(
+                                id = initial?.id ?: "eq_custom_${UUID.randomUUID().toString().take(8)}",
+                                name = name.trim(),
+                                subtitle = subtitle.trim().ifBlank { "사용자 커스텀 EQ" },
+                                eq = EqSettings(bass, mid, treble).clamped(),
+                                tip = initial?.tip,
+                                isBuiltIn = initial?.isBuiltIn ?: false
+                            )
+                        )
+                    }
+                ) {
+                    Text("저장")
                 }
             }
         }
-    )
+    }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EqMiniSlider(label: String, value: Int, onChange: (Int) -> Unit) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
+fun DevicePickerSheet(
+    bondedDevices: List<BondedDeviceItem>,
+    selectedMac: String?,
+    linkPolicy: LinkPolicy,
+    onRefreshBonded: () -> Unit,
+    onSelectDevice: (String) -> Unit,
+    onLinkPolicyChange: (LinkPolicy) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = OneUiTokens.SheetTopCorner, topEnd = OneUiTokens.SheetTopCorner),
+        containerColor = MaterialTheme.colorScheme.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 22.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Text(label, style = MaterialTheme.typography.bodySmall)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("기기 선택 및 연결 방식", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                TextButton(onClick = onRefreshBonded) { Text("목록 갱신") }
+            }
+
+            Text("연결 방식 (Link Policy)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                LinkPolicy.entries.forEach { policy ->
+                    FilterChip(
+                        selected = linkPolicy == policy,
+                        onClick = { onLinkPolicyChange(policy) },
+                        label = { Text(policy.labelKo, maxLines = 1) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
             Text(
-                if (value > 0) "+$value" else "$value",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
+                linkPolicy.descriptionKo,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Text("페어링된 블루투스 기기", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            if (bondedDevices.isEmpty()) {
+                Text(
+                    "페어링된 기기가 없거나 블루투스 권한이 필요합니다.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                bondedDevices.take(10).forEach { dev ->
+                    val selected = dev.mac.equals(selectedMac, ignoreCase = true)
+                    Surface(
+                        onClick = {
+                            onSelectDevice(dev.mac)
+                            onDismiss()
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    if (dev.isBoseCandidate) Icons.Rounded.Headphones else Icons.Rounded.Bluetooth,
+                                    contentDescription = null,
+                                    tint = if (selected || dev.isBoseCandidate) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                                Column {
+                                    Text(
+                                        text = dev.name + if (dev.isBoseCandidate) " · Bose" else "",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = if (dev.isBoseCandidate || selected) FontWeight.SemiBold else FontWeight.Normal
+                                    )
+                                    Text(
+                                        text = PrivacyMasker.maskMac(dev.mac),
+                                        style = MaterialTheme.typography.labelSmall.tabular(),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            if (selected) {
+                                Icon(
+                                    Icons.Rounded.CheckCircle,
+                                    contentDescription = "선택됨",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
-        Slider(
-            value = value.toFloat(),
-            onValueChange = { onChange(it.roundToInt().coerceIn(-10, 10)) },
-            valueRange = -10f..10f,
-            steps = 19
-        )
     }
 }

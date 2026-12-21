@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import android.view.View
 import android.widget.RemoteViews
+import androidx.core.content.ContextCompat
 import com.bosecontrol.MainActivity
 import com.bosecontrol.R
 import com.bosecontrol.bmap.widget.AncBarLogic
@@ -63,28 +64,30 @@ object BoseWidgetUpdater {
         val presets = prefs.loadSituationPresets()
         val views = RemoteViews(context.packageName, R.layout.widget_bose_full)
 
+        val activeText = ContextCompat.getColor(context, R.color.widget_chip_active_text)
+        val inactiveText = ContextCompat.getColor(context, R.color.widget_chip_inactive_text)
+        val connColor = when {
+            state.isBusy -> ContextCompat.getColor(context, R.color.widget_busy_dot)
+            state.connected -> ContextCompat.getColor(context, R.color.widget_connected_dot)
+            else -> ContextCompat.getColor(context, R.color.widget_idle_dot)
+        }
+
         // Header tap -> open app
         views.setOnClickPendingIntent(R.id.widget_header_row, openAppPendingIntent(context))
-
-        val connSymbol = when {
-            state.isBusy -> "●"
-            state.connected -> "●"
-            else -> "○"
-        }
-        val connColor = when {
-            state.isBusy -> 0xFFF59E0B.toInt()
-            state.connected -> 0xFF34D399.toInt()
-            else -> 0xFF94A3B8.toInt()
-        }
-        views.setTextViewText(R.id.txt_conn_dot, connSymbol)
+        views.setTextViewText(R.id.txt_conn_dot, "●")
         views.setTextColor(R.id.txt_conn_dot, connColor)
-        views.setTextViewText(R.id.txt_device_name, state.deviceName)
+
+        val headerTitle = if (!state.activePresetName.isNullOrBlank()) {
+            "${state.deviceName} · ${state.activePresetName}"
+        } else {
+            state.deviceName
+        }
+        views.setTextViewText(R.id.txt_device_name, headerTitle)
 
         val batText = state.batteryPercent?.let {
             if (state.isCharging) "⚡$it%" else "$it%"
         } ?: "--%"
-        val modeLabel = state.activePresetName ?: state.statusBadge ?: AncBarLogic.formatAncBadge(state.ancLevel)
-        views.setTextViewText(R.id.txt_battery_status, "$batText · $modeLabel")
+        views.setTextViewText(R.id.txt_battery_status, batText)
 
         // Refresh button
         views.setOnClickPendingIntent(
@@ -92,7 +95,7 @@ object BoseWidgetUpdater {
             actionPendingIntent(context, BoseActionService.ACTION_REFRESH, 1001)
         )
 
-        // Preset grid (up to 6)
+        // 2x3 Situation Presets (concise 1-line labels)
         for (i in FULL_PRESET_IDS.indices) {
             val viewId = FULL_PRESET_IDS[i]
             val preset = presets.getOrNull(i)
@@ -101,16 +104,13 @@ object BoseWidgetUpdater {
             } else {
                 views.setViewVisibility(viewId, View.VISIBLE)
                 val isSelected = preset.id == state.activePresetId
-                views.setTextViewText(viewId, "${preset.shortName} (${preset.ancLevel})")
+                views.setTextViewText(viewId, preset.shortName)
                 views.setInt(
                     viewId,
                     "setBackgroundResource",
                     if (isSelected) R.drawable.widget_chip_active else R.drawable.widget_chip_inactive
                 )
-                views.setTextColor(
-                    viewId,
-                    if (isSelected) 0xFF0F172A.toInt() else 0xFFE2E8F0.toInt()
-                )
+                views.setTextColor(viewId, if (isSelected) activeText else inactiveText)
                 views.setOnClickPendingIntent(
                     viewId,
                     presetPendingIntent(context, preset.id, 2000 + i)
@@ -118,35 +118,30 @@ object BoseWidgetUpdater {
             }
         }
 
-        // Interactive 11-segment ANC bar (0..10) + [-] / [+]
+        // Cohesive capsule interactive 11-segment ANC bar (0..10) + [-] / [+]
         bindAncBar(context, views, state.ancLevel, requestCodeBase = 3000)
 
         // Spatial & Wind quick toggles
-        views.setTextViewText(R.id.btn_toggle_spatial, "몰입: ${state.spatial.shortLabelKo}")
+        val spatialActive = state.spatial.wireValue != 0
+        views.setTextViewText(R.id.btn_toggle_spatial, "몰입 ${state.spatial.shortLabelKo}")
         views.setInt(
             R.id.btn_toggle_spatial,
             "setBackgroundResource",
-            if (state.spatial.wireValue != 0) R.drawable.widget_chip_active else R.drawable.widget_chip_inactive
+            if (spatialActive) R.drawable.widget_chip_active else R.drawable.widget_chip_inactive
         )
-        views.setTextColor(
-            R.id.btn_toggle_spatial,
-            if (state.spatial.wireValue != 0) 0xFF0F172A.toInt() else 0xFFE2E8F0.toInt()
-        )
+        views.setTextColor(R.id.btn_toggle_spatial, if (spatialActive) activeText else inactiveText)
         views.setOnClickPendingIntent(
             R.id.btn_toggle_spatial,
             actionPendingIntent(context, BoseActionService.ACTION_CYCLE_SPATIAL, 4001)
         )
 
-        views.setTextViewText(R.id.btn_toggle_wind, if (state.windBlock) "바람차단 ON" else "바람차단 OFF")
+        views.setTextViewText(R.id.btn_toggle_wind, if (state.windBlock) "바람 ON" else "바람 OFF")
         views.setInt(
             R.id.btn_toggle_wind,
             "setBackgroundResource",
             if (state.windBlock) R.drawable.widget_chip_active else R.drawable.widget_chip_inactive
         )
-        views.setTextColor(
-            R.id.btn_toggle_wind,
-            if (state.windBlock) 0xFF0F172A.toInt() else 0xFFE2E8F0.toInt()
-        )
+        views.setTextColor(R.id.btn_toggle_wind, if (state.windBlock) activeText else inactiveText)
         views.setOnClickPendingIntent(
             R.id.btn_toggle_wind,
             actionPendingIntent(context, BoseActionService.ACTION_TOGGLE_WIND, 4002)
@@ -161,7 +156,9 @@ object BoseWidgetUpdater {
         val presets = prefs.loadSituationPresets()
         val views = RemoteViews(context.packageName, R.layout.widget_bose_compact)
 
-        // Select 4 core presets (Bus, Focus, Cinema, Aware if present, else first 4)
+        val activeText = ContextCompat.getColor(context, R.color.widget_chip_active_text)
+        val inactiveText = ContextCompat.getColor(context, R.color.widget_chip_inactive_text)
+
         val coreOrder = listOf("preset_bus", "preset_focus", "preset_cinema", "preset_aware")
         val selectedFour = coreOrder.mapNotNull { id -> presets.firstOrNull { it.id == id } }
             .ifEmpty { presets.take(4) }
@@ -181,10 +178,7 @@ object BoseWidgetUpdater {
                     "setBackgroundResource",
                     if (isSelected) R.drawable.widget_chip_active else R.drawable.widget_chip_inactive
                 )
-                views.setTextColor(
-                    viewId,
-                    if (isSelected) 0xFF0F172A.toInt() else 0xFFE2E8F0.toInt()
-                )
+                views.setTextColor(viewId, if (isSelected) activeText else inactiveText)
                 views.setOnClickPendingIntent(
                     viewId,
                     presetPendingIntent(context, preset.id, 5000 + i)
@@ -192,7 +186,7 @@ object BoseWidgetUpdater {
             }
         }
 
-        // Interactive 11-segment ANC bar (0..10) + [-] / [+]
+        // Cohesive capsule interactive 11-segment ANC bar (0..10) + [-] / [+]
         bindAncBar(context, views, state.ancLevel, requestCodeBase = 6000)
 
         manager.updateAppWidget(widgetId, views)
@@ -218,11 +212,12 @@ object BoseWidgetUpdater {
 
         for (level in 0..10) {
             val segViewId = ANC_SEGMENT_IDS[level]
-            val filled = AncBarLogic.isSegmentFilled(level, clamped)
-            val exact = AncBarLogic.isSegmentExact(level, clamped)
             val bgRes = when {
-                exact -> R.drawable.widget_anc_seg_exact
-                filled -> R.drawable.widget_anc_seg_filled
+                clamped == 0 && level == 0 -> R.drawable.widget_anc_seg_pill
+                clamped == 0 -> R.drawable.widget_anc_seg_empty
+                level == 0 -> R.drawable.widget_anc_seg_left_filled
+                level in 1 until clamped -> R.drawable.widget_anc_seg_filled
+                level == clamped -> R.drawable.widget_anc_seg_exact
                 else -> R.drawable.widget_anc_seg_empty
             }
             views.setInt(segViewId, "setBackgroundResource", bgRes)

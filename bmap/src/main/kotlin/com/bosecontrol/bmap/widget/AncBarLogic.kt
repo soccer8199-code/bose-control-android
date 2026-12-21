@@ -30,6 +30,22 @@ object AncBarLogic {
     fun isSegmentExact(segmentIndex: Int, currentAnc: Int): Boolean =
         segmentIndex == clampAnc(currentAnc)
 
+    /**
+     * Maps a normalized horizontal touch fraction [0f..1f] on the One UI capsule slider to ANC 0..10.
+     */
+    fun fractionToAncLevel(fraction: Float): Int {
+        val clamped = fraction.coerceIn(0f, 1f)
+        return clampAnc(kotlin.math.round(clamped * MAX_ANC).toInt())
+    }
+
+    /**
+     * Maps a normalized horizontal touch fraction [0f..1f] on a -10..+10 EQ capsule slider to an integer level.
+     */
+    fun fractionToEqLevel(fraction: Float): Int {
+        val clamped = fraction.coerceIn(0f, 1f)
+        return kotlin.math.round(clamped * 20f - 10f).toInt().coerceIn(-10, 10)
+    }
+
     fun nextSpatial(current: SpatialMode): SpatialMode = current.next()
 
     fun formatAncBadge(ancLevel: Int): String = when (val c = clampAnc(ancLevel)) {

@@ -54,6 +54,21 @@ class AncBarLogicAndSemVerTest {
     }
 
     @Test
+    fun capsuleSliderFractionMapsCleanlyToAncAndEqLevels() {
+        assertEquals(0, AncBarLogic.fractionToAncLevel(-0.5f))
+        assertEquals(0, AncBarLogic.fractionToAncLevel(0f))
+        assertEquals(5, AncBarLogic.fractionToAncLevel(0.5f))
+        assertEquals(10, AncBarLogic.fractionToAncLevel(1.0f))
+        assertEquals(10, AncBarLogic.fractionToAncLevel(1.4f))
+
+        assertEquals(-10, AncBarLogic.fractionToEqLevel(0f))
+        assertEquals(0, AncBarLogic.fractionToEqLevel(0.5f))
+        assertEquals(10, AncBarLogic.fractionToEqLevel(1.0f))
+        assertEquals(-10, AncBarLogic.fractionToEqLevel(-0.2f))
+        assertEquals(10, AncBarLogic.fractionToEqLevel(1.2f))
+    }
+
+    @Test
     fun semVerComparisonWorksForGithubTags() {
         assertTrue(SemVer.isNewer("v0.1.1", "0.1.0"))
         assertTrue(SemVer.isNewer("v0.2.0", "0.1.9"))
