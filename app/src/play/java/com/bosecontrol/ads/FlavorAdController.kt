@@ -232,8 +232,10 @@ class FlavorAdController(context: Context) {
 }
 
 /**
- * Anchored Adaptive Banner placed cleanly in the dedicated bottom slot above the nav bar
- * (never overlaps sliders, preset buttons, or widgets).
+ * Layout 1 (finalized):
+ * Fixed bottom 50dp Anchored Adaptive Banner directly above the bottom navigation bar across all tabs,
+ * cleanly separated from interactive sliders/presets, with a compact 24h ad-hide rewarded chip.
+ * Never overlays AdView and never renders inside home widgets or notifications.
  */
 @Composable
 fun FlavorAdaptiveBannerSlot(
@@ -245,14 +247,16 @@ fun FlavorAdaptiveBannerSlot(
 
     val context = LocalContext.current
     val screenWidthDp = LocalConfiguration.current.screenWidthDp.coerceAtLeast(320)
+    val useSideChip = screenWidthDp >= 430
+    val bannerWidthDp = if (useSideChip) (screenWidthDp - 104).coerceAtLeast(320) else screenWidthDp
     val bannerUnitId = remember {
         AdMobConfig.resolve(null, BuildConfig.ADMOB_BANNER_ID, BuildConfig.ADMOB_REWARDED_ID).bannerUnitId
     }
-    val adView = remember(bannerUnitId, screenWidthDp) {
+    val adView = remember(bannerUnitId, bannerWidthDp) {
         AdView(context).apply {
             adUnitId = bannerUnitId
             setAdSize(
-                AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, screenWidthDp)
+                AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, bannerWidthDp)
             )
             loadAd(AdRequest.Builder().build())
         }
@@ -269,39 +273,72 @@ fun FlavorAdaptiveBannerSlot(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.75.dp)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = if (adState.isTestMode) "광고 (테스트)" else "광고",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Surface(
-                    onClick = onHideAdsClicked,
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.8f)
+            if (useSideChip) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp)
+                        .padding(horizontal = 8.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        AndroidView(factory = { adView })
+                    }
+                    Surface(
+                        onClick = onHideAdsClicked,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
+                    ) {
+                        Text(
+                            text = "24h 숨기기",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "24시간 숨기기",
+                        text = if (adState.isTestMode) "AD · 테스트" else "AD",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Surface(
+                        onClick = onHideAdsClicked,
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
+                    ) {
+                        Text(
+                            text = "24h 숨기기",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 2.dp)
+                        )
+                    }
                 }
-            }
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 2.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                AndroidView(factory = { adView })
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 50.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    AndroidView(factory = { adView })
+                }
             }
         }
     }

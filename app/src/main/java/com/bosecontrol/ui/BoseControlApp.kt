@@ -29,9 +29,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bosecontrol.BuildConfig
@@ -598,19 +601,46 @@ private fun OneUiAiryHeader(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = BuildConfig.APP_DISPLAY_NAME,
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-                maxLines = 1
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                QcBoldMarkMiniSymbol(modifier = Modifier.size(26.dp))
+                val primaryColor = MaterialTheme.colorScheme.primary
+                val baseColor = MaterialTheme.colorScheme.onBackground
+                val wordmark = remember(primaryColor, baseColor) {
+                    buildAnnotatedString {
+                        if (BuildConfig.IS_PLAY_FLAVOR) {
+                            withStyle(SpanStyle(color = baseColor, fontWeight = FontWeight.ExtraBold)) {
+                                append("QC")
+                            }
+                            withStyle(SpanStyle(color = primaryColor, fontWeight = FontWeight.SemiBold)) {
+                                append("Tap")
+                            }
+                        } else {
+                            withStyle(SpanStyle(color = baseColor, fontWeight = FontWeight.ExtraBold)) {
+                                append("Bose")
+                            }
+                            withStyle(SpanStyle(color = primaryColor, fontWeight = FontWeight.SemiBold)) {
+                                append("Control")
+                            }
+                        }
+                    }
+                }
+                Text(
+                    text = wordmark,
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Text(
                 text = "$profileBadge · v${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.labelSmall.tabular(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 34.dp, top = 1.dp)
             )
         }
 

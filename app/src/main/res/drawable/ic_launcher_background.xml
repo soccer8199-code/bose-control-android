@@ -6,33 +6,33 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- One UI 7 soft blue-slate linear gradient (#1B6EF3 -> #0B46C8) -->
+    <!-- Option D (QC Bold Mark): Deep Navy-Indigo diagonal gradient (#1A2138 -> #0B0F1C) -->
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:endX="94"
+                android:endX="98"
                 android:endY="104"
-                android:startX="16"
+                android:startX="10"
                 android:startY="4"
                 android:type="linear">
-                <item android:color="#1B6EF3" android:offset="0.0" />
-                <item android:color="#135BE0" android:offset="0.52" />
-                <item android:color="#0B46C8" android:offset="1.0" />
+                <item android:color="#1A2138" android:offset="0.0" />
+                <item android:color="#12182B" android:offset="0.52" />
+                <item android:color="#0B0F1C" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
 
-    <!-- Subtle top highlight glow for sculpted One UI 7 depth -->
+    <!-- Subtle top-right electric blue ambient glow behind the 1-tap dot -->
     <path android:pathData="M0,0h108v108h-108z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:centerX="54"
-                android:centerY="16"
-                android:gradientRadius="64"
+                android:centerX="79.0"
+                android:centerY="34.5"
+                android:gradientRadius="34"
                 android:type="radial">
-                <item android:color="#38FFFFFF" android:offset="0.0" />
-                <item android:color="#12FFFFFF" android:offset="0.48" />
-                <item android:color="#00FFFFFF" android:offset="1.0" />
+                <item android:color="#303B82F6" android:offset="0.0" />
+                <item android:color="#0E3B82F6" android:offset="0.55" />
+                <item android:color="#003B82F6" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>

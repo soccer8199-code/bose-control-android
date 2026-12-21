@@ -46,6 +46,74 @@ import com.bosecontrol.ui.theme.OneUiTokens
 import com.bosecontrol.ui.theme.tabular
 
 /**
+ * Option D (QC Bold Mark) 26dp mini symbol for the in-app Logo 1 top header:
+ * Rounded squircle (#161A23) + crisp geometric "QC" vector + Electric Blue 1-tap dot (#3B82F6).
+ */
+@Composable
+fun QcBoldMarkMiniSymbol(
+    modifier: Modifier = Modifier
+) {
+    val bgTop = Color(0xFF1A2138)
+    val bgBottom = Color(0xFF111521)
+    val electricBlue = Color(0xFF3B82F6)
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(Brush.linearGradient(listOf(bgTop, bgBottom)))
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val strokeW = w * 0.095f
+
+            // Bold geometric "Q" ring + tail
+            val qCenter = Offset(w * 0.34f, h * 0.56f)
+            val r = w * 0.175f
+            drawCircle(
+                color = Color.White,
+                radius = r,
+                center = qCenter,
+                style = Stroke(width = strokeW, cap = StrokeCap.Round)
+            )
+            drawLine(
+                color = Color.White,
+                start = Offset(w * 0.415f, h * 0.64f),
+                end = Offset(w * 0.505f, h * 0.765f),
+                strokeWidth = strokeW * 0.96f,
+                cap = StrokeCap.Round
+            )
+
+            // Bold geometric "C"
+            val cLeft = w * 0.69f - r
+            val cTop = h * 0.56f - r
+            drawArc(
+                color = Color.White,
+                startAngle = 46f,
+                sweepAngle = 268f,
+                useCenter = false,
+                topLeft = Offset(cLeft, cTop),
+                size = Size(r * 2f, r * 2f),
+                style = Stroke(width = strokeW, cap = StrokeCap.Round)
+            )
+
+            // Top-right Electric Blue 1-tap dot + soft glow ring
+            val dotCenter = Offset(w * 0.80f, h * 0.24f)
+            drawCircle(
+                color = electricBlue.copy(alpha = 0.36f),
+                radius = w * 0.115f,
+                center = dotCenter
+            )
+            drawCircle(
+                color = electricBlue,
+                radius = w * 0.068f,
+                center = dotCenter
+            )
+        }
+    }
+}
+
+/**
  * Adaptive Bose device silhouette that switches cleanly between Over-Ear Headphones,
  * In-Ear Earbuds (QC Ultra Earbuds / Earbuds II / Gen 1), and Open-Ear Cuffs (Ultra Open).
  */
