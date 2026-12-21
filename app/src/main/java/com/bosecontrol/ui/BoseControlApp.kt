@@ -35,6 +35,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bosecontrol.BuildConfig
+import com.bosecontrol.ads.AdUiState
+import com.bosecontrol.ads.FlavorAdaptiveBannerSlot
 import com.bosecontrol.bmap.diag.PrivacyMasker
 import com.bosecontrol.bmap.preset.EqPreset
 import com.bosecontrol.bmap.preset.SituationPreset
@@ -55,6 +57,7 @@ import com.bosecontrol.data.HeadphoneUiState
 import com.bosecontrol.ui.components.*
 import com.bosecontrol.ui.theme.OneUiTokens
 import com.bosecontrol.ui.theme.tabular
+import com.bosecontrol.update.AppUpdateHost
 import kotlinx.coroutines.launch
 
 private enum class CompactTab(val label: String, val icon: ImageVector) {
@@ -68,12 +71,14 @@ fun BoseControlApp(
     repository: BoseControllerRepository,
     hasBluetoothPermission: Boolean,
     onRequestPermissions: () -> Unit,
-    updateState: UpdateUiState,
-    onCheckUpdate: (silent: Boolean) -> Unit,
-    onDownloadAndInstallUpdate: (ReleaseMetadata) -> Unit,
-    onOpenReleasePage: (String?) -> Unit
+    updateHost: AppUpdateHost,
+    adState: AdUiState,
+    onWatchRewardedForAdFree: () -> Unit,
+    onOpenAdPrivacyOptions: () -> Unit
 ) {
     val state by repository.state.collectAsStateWithLifecycle()
+    val updateState by updateHost.state
+    val showUpdateSheet by updateHost.showUpdateSheet
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -87,7 +92,6 @@ fun BoseControlApp(
     var showAddTenBandSheet by remember { mutableStateOf(false) }
     var eqPanelMode by remember { mutableStateOf(EqPanelMode.HEADPHONE_3_BAND) }
     var showDevicePickerSheet by remember { mutableStateOf(false) }
-    var showUpdateSheet by remember { mutableStateOf(false) }
 
     // Automatically default to Android 10-band precision EQ on devices without [1.7] 3-band EQ (e.g. QC35 / QC35 II)
     LaunchedEffect(state.capabilities.supportsThreeBandEq) {
@@ -118,12 +122,7 @@ fun BoseControlApp(
                     isBusy = state.isBusy || state.isConnecting,
                     connected = state.connected,
                     updateState = updateState,
-                    onUpdateClick = {
-                        showUpdateSheet = true
-                        if (!updateState.updateAvailable && !updateState.checking && !updateState.downloading) {
-                            onCheckUpdate(false)
-                        }
-                    },
+                    onUpdateClick = { updateHost.onTopBarUpdateClicked() },
                     onDeviceClick = {
                         repository.refreshBondedDevices()
                         showDevicePickerSheet = true
@@ -140,11 +139,18 @@ fun BoseControlApp(
                 )
             },
             bottomBar = {
-                if (!isExpanded) {
-                    OneUiMinimalBottomBar(
-                        selected = selectedTab,
-                        onSelect = { selectedTab = it }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    FlavorAdaptiveBannerSlot(
+                        adState = adState,
+                        onHideAdsClicked = onWatchRewardedForAdFree,
+                        modifier = if (isExpanded) Modifier.navigationBarsPadding() else Modifier
                     )
+                    if (!isExpanded) {
+                        OneUiMinimalBottomBar(
+                            selected = selectedTab,
+                            onSelect = { selectedTab = it }
+                        )
+                    }
                 }
             },
             snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -296,21 +302,29 @@ fun BoseControlApp(
                                 onRunAndCopy = {
                                     scope.launch {
                                         val report = repository.runDiagnostics()
-                                        copyToClipboard(context, "BoseControl 진단 로그", report)
+                                        copyToClipboard(context, "${BuildConfig.APP_DISPLAY_NAME} 진단 로그", report)
                                         snackbarHostState.showSnackbar("진단 완료 · 마스킹된 결과가 클립보드에 복사되었습니다.")
                                     }
                                 },
                                 onCopy = { text ->
-                                    copyToClipboard(context, "BoseControl 진단 로그", text)
+                                    copyToClipboard(context, "${BuildConfig.APP_DISPLAY_NAME} 진단 로그", text)
                                     scope.launch { snackbarHostState.showSnackbar("클립보드에 복사됨") }
                                 },
                                 onShare = { text -> shareText(context, text) }
                             )
+                            if (adState.adsEnabled) {
+                                AdPreferencesGroupedSection(
+                                    adState = adState,
+                                    onWatchRewarded = onWatchRewardedForAdFree,
+                                    onOpenPrivacyOptions = onOpenAdPrivacyOptions
+                                )
+                            }
                             UpdateGroupedSection(
                                 updateState = updateState,
-                                onCheck = { onCheckUpdate(false) },
-                                onDownloadAndInstall = onDownloadAndInstallUpdate,
-                                onOpenReleasePage = onOpenReleasePage
+                                supportsInAppApkInstall = updateHost.supportsInAppApkInstall,
+                                onCheck = { updateHost.onManualCheckRequested() },
+                                onDownloadAndInstall = { updateHost.onDownloadAndInstall(it) },
+                                onOpenReleasePage = { updateHost.onOpenStoreOrReleasePage(it) }
                             )
                         }
                     }
@@ -447,11 +461,19 @@ fun BoseControlApp(
                                     },
                                     onShare = { text -> shareText(context, text) }
                                 )
+                                if (adState.adsEnabled) {
+                                    AdPreferencesGroupedSection(
+                                        adState = adState,
+                                        onWatchRewarded = onWatchRewardedForAdFree,
+                                        onOpenPrivacyOptions = onOpenAdPrivacyOptions
+                                    )
+                                }
                                 UpdateGroupedSection(
                                     updateState = updateState,
-                                    onCheck = { onCheckUpdate(false) },
-                                    onDownloadAndInstall = onDownloadAndInstallUpdate,
-                                    onOpenReleasePage = onOpenReleasePage
+                                    supportsInAppApkInstall = updateHost.supportsInAppApkInstall,
+                                    onCheck = { updateHost.onManualCheckRequested() },
+                                    onDownloadAndInstall = { updateHost.onDownloadAndInstall(it) },
+                                    onOpenReleasePage = { updateHost.onOpenStoreOrReleasePage(it) }
                                 )
                             }
                         }
@@ -546,13 +568,13 @@ fun BoseControlApp(
         )
     }
 
-    if (showUpdateSheet) {
+    if (showUpdateSheet && updateHost.supportsInAppApkInstall) {
         AppUpdateDialog(
             updateState = updateState,
-            onDismiss = { showUpdateSheet = false },
-            onRecheck = { onCheckUpdate(false) },
-            onDownloadAndInstall = onDownloadAndInstallUpdate,
-            onOpenReleasePage = onOpenReleasePage
+            onDismiss = { updateHost.dismissSheet() },
+            onRecheck = { updateHost.onManualCheckRequested() },
+            onDownloadAndInstall = { updateHost.onDownloadAndInstall(it) },
+            onOpenReleasePage = { updateHost.onOpenStoreOrReleasePage(it) }
         )
     }
 }
@@ -577,7 +599,7 @@ private fun OneUiAiryHeader(
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "BoseControl",
+                text = BuildConfig.APP_DISPLAY_NAME,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -1949,8 +1971,85 @@ private fun DiagnosticsGroupedSection(
 }
 
 @Composable
+private fun AdPreferencesGroupedSection(
+    adState: AdUiState,
+    onWatchRewarded: () -> Unit,
+    onOpenPrivacyOptions: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = "광고 및 개인정보",
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 8.dp)
+        )
+
+        OneUiGroupedCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (adState.isAdFree) "광고 숨김 적용 중" else "24시간 광고 숨기기",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = adState.adFreeRemainingText
+                            ?: "짧은 광고를 1회 시청하면 24시간 동안 하단 배너가 숨겨집니다.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (adState.isAdFree) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            Button(
+                onClick = onWatchRewarded,
+                shape = CircleShape,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Rounded.PlayCircleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (adState.isAdFree) "짧은 광고 1회 보고 24시간 연장"
+                    else "짧은 광고 1회 보고 24시간 광고 숨기기"
+                )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("광고 개인화 설정", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text(
+                        text = if (adState.privacyOptionsRequired) {
+                            "Google UMP 광고 동의 설정을 변경할 수 있습니다."
+                        } else {
+                            "현재 지역 광고 개인화 및 동의 옵션 관리"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                FilledTonalButton(onClick = onOpenPrivacyOptions, shape = CircleShape) {
+                    Text("설정")
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun UpdateGroupedSection(
     updateState: UpdateUiState,
+    supportsInAppApkInstall: Boolean,
     onCheck: () -> Unit,
     onDownloadAndInstall: (ReleaseMetadata) -> Unit,
     onOpenReleasePage: (String?) -> Unit
@@ -1973,7 +2072,7 @@ private fun UpdateGroupedSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("BoseControl 앱 버전", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text("${BuildConfig.APP_DISPLAY_NAME} 앱 버전", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                     Text(
                         text = "v${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}",
                         style = MaterialTheme.typography.bodySmall.tabular(),
@@ -1985,62 +2084,76 @@ private fun UpdateGroupedSection(
                     enabled = !updateState.checking && !updateState.downloading,
                     shape = CircleShape
                 ) {
-                    Text(if (updateState.checking) "확인 중..." else "업데이트 확인")
-                }
-            }
-
-            updateState.errorMessage?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-            }
-
-            updateState.statusMessage?.let { msg ->
-                Text(
-                    msg,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (updateState.updateAvailable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
-                )
-            }
-
-            if (updateState.updateAvailable && releaseInfo != null) {
-                if (releaseInfo.releaseNotes.isNotBlank()) {
                     Text(
-                        releaseInfo.releaseNotes.take(400),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (updateState.downloading) {
-                    LinearProgressIndicator(
-                        progress = { updateState.downloadProgress / 100f },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(CircleShape)
-                    )
-                    Text(
-                        "다운로드 및 SHA-256 검증 중... ${updateState.downloadProgress}%",
-                        style = MaterialTheme.typography.labelSmall.tabular(),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                } else if (releaseInfo.apkDownloadUrl != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            onClick = { onDownloadAndInstall(releaseInfo) },
-                            shape = CircleShape,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("1탭 다운로드 및 설치")
+                        when {
+                            !supportsInAppApkInstall -> "Play 스토어"
+                            updateState.checking -> "확인 중..."
+                            else -> "업데이트 확인"
                         }
-                        OutlinedButton(onClick = { onOpenReleasePage(releaseInfo.htmlUrl) }, shape = CircleShape) {
-                            Text("릴리즈")
+                    )
+                }
+            }
+
+            if (!supportsInAppApkInstall) {
+                Text(
+                    text = "Google Play 스토어에서 자동 업데이트 및 최신 버전을 확인할 수 있습니다.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                updateState.errorMessage?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+
+                updateState.statusMessage?.let { msg ->
+                    Text(
+                        msg,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (updateState.updateAvailable) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+                    )
+                }
+
+                if (updateState.updateAvailable && releaseInfo != null) {
+                    if (releaseInfo.releaseNotes.isNotBlank()) {
+                        Text(
+                            releaseInfo.releaseNotes.take(400),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (updateState.downloading) {
+                        LinearProgressIndicator(
+                            progress = { updateState.downloadProgress / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(CircleShape)
+                        )
+                        Text(
+                            "다운로드 및 SHA-256 검증 중... ${updateState.downloadProgress}%",
+                            style = MaterialTheme.typography.labelSmall.tabular(),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    } else if (releaseInfo.apkDownloadUrl != null) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { onDownloadAndInstall(releaseInfo) },
+                                shape = CircleShape,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("1탭 다운로드 및 설치")
+                            }
+                            OutlinedButton(onClick = { onOpenReleasePage(releaseInfo.htmlUrl) }, shape = CircleShape) {
+                                Text("릴리즈")
+                            }
                         }
                     }
-                }
-            } else if (releaseInfo != null && !updateState.checking) {
-                TextButton(onClick = { onOpenReleasePage(releaseInfo.htmlUrl) }) {
-                    Text("GitHub 릴리즈 보기 (${releaseInfo.tagName})")
+                } else if (releaseInfo != null && !updateState.checking) {
+                    TextButton(onClick = { onOpenReleasePage(releaseInfo.htmlUrl) }) {
+                        Text("GitHub 릴리즈 보기 (${releaseInfo.tagName})")
+                    }
                 }
             }
         }
@@ -2055,7 +2168,7 @@ private fun copyToClipboard(context: Context, label: String, text: String) {
 private fun shareText(context: Context, text: String) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "BoseControl 진단 로그")
+        putExtra(Intent.EXTRA_SUBJECT, "${BuildConfig.APP_DISPLAY_NAME} 진단 로그")
         putExtra(Intent.EXTRA_TEXT, text)
     }
     context.startActivity(Intent.createChooser(intent, "진단 로그 공유"))

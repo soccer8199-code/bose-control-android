@@ -215,35 +215,7 @@ class RfcommBmapTransport private constructor(
         ): Pair<RfcommBmapTransport?, List<ConnectionAttemptTrace>> =
             withContext(Dispatchers.IO) {
                 val traces = mutableListOf<ConnectionAttemptTrace>()
-                val distinctChannels = preferredChannels.distinct()
-                    .ifEmpty { listOf(BmapFblocks.BOSE_RFCOMM_CHANNEL, BmapFblocks.BOSE_RFCOMM_CHANNEL_LEGACY) }
-
-                val attempts = mutableListOf<Pair<String, () -> BluetoothSocket>>()
-                for (channel in distinctChannels) {
-                    attempts.add(
-                        "createInsecureRfcommSocket($channel) [reflection]" to {
-                            val method = BluetoothDevice::class.java.getMethod(
-                                "createInsecureRfcommSocket",
-                                Int::class.javaPrimitiveType
-                            )
-                            method.invoke(device, channel) as BluetoothSocket
-                        }
-                    )
-                }
-                attempts.add(
-                    "createInsecureRfcommSocketToServiceRecord(Bose UUID)" to {
-                        device.createInsecureRfcommSocketToServiceRecord(
-                            UUID.fromString(BmapFblocks.BOSE_RFCOMM_UUID)
-                        )
-                    }
-                )
-                attempts.add(
-                    "createInsecureRfcommSocketToServiceRecord(Standard SPP)" to {
-                        device.createInsecureRfcommSocketToServiceRecord(
-                            UUID.fromString(BmapFblocks.STANDARD_SPP_UUID)
-                        )
-                    }
-                )
+                val attempts = RfcommConnectionStrategy.buildSocketAttempts(device, preferredChannels)
 
                 for ((methodName, socketFactory) in attempts) {
                     val start = System.currentTimeMillis()

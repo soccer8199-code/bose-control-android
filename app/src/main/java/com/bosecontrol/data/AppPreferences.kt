@@ -235,6 +235,14 @@ class AppPreferences(context: Context) {
         prefs.edit().putString(KEY_TEN_BAND_GAINS, TenBandPresetCodec.encodeGains(settings)).apply()
     }
 
+    // --- Play Flavor Voluntary Rewarded Ad-Free Pass ---
+
+    fun getAdFreeUntilMs(): Long = prefs.getLong(KEY_AD_FREE_UNTIL_MS, 0L)
+
+    fun setAdFreeUntilMs(epochMs: Long) {
+        prefs.edit().putLong(KEY_AD_FREE_UNTIL_MS, epochMs).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "bose_control_prefs"
         private const val KEY_SITUATION_PRESETS = "situation_presets_json"
@@ -276,5 +284,6 @@ class AppPreferences(context: Context) {
         private const val KEY_TEN_BAND_LIMITER = "ten_band_limiter"
         private const val KEY_TEN_BAND_ACTIVE_PRESET = "ten_band_active_preset"
         private const val KEY_TEN_BAND_GAINS = "ten_band_gains_json"
+        private const val KEY_AD_FREE_UNTIL_MS = "ad_free_until_ms"
     }
 }

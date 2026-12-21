@@ -1,0 +1,6 @@
+# QuietDial — Authorized Digital Sellers (app-ads.txt)
+# 1. Google AdMob 계정을 생성하고 게시자 ID(pub-XXXXXXXXXXXXXXXX)를 발급받으세요.
+# 2. 아래 줄의 'pub-0000000000000000'을 본인의 실제 게시자 ID로 교체하세요.
+# 3. GitHub Pages 또는 개발자 웹사이트 루트(https://<도메인>/app-ads.txt)에 게시한 뒤
+#    Google Play Console > 스토어 설정 > 웹사이트 URL에 해당 도메인을 입력하세요.
+google.com, pub-0000000000000000, DIRECT, f08c47fec0942fa0

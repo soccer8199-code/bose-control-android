@@ -19,6 +19,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.security.MessageDigest
 
+/**
+ * GitHub sideload flavor in-app APK updater (excluded from Google Play flavor at compile time).
+ */
 object UpdateChecker {
     const val REPO_OWNER = "soccer8199-code"
     const val REPO_NAME = "bose-control-android"
@@ -106,7 +109,6 @@ object UpdateChecker {
                 conn.disconnect()
             }
 
-            // Basic integrity check + SHA-256 verification when hash is published
             val fileSize = tempFile.length()
             if (fileSize <= MIN_VALID_APK_BYTES) {
                 tempFile.delete()

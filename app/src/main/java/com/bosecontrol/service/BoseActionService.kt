@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
+import com.bosecontrol.BuildConfig
 import com.bosecontrol.R
 import com.bosecontrol.bmap.protocol.AncControlType
 import com.bosecontrol.bmap.protocol.AnrMode
@@ -93,7 +94,7 @@ class BoseActionService : Service() {
     private fun buildNotification(): Notification {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_bose_headphones)
-            .setContentTitle("BoseControl")
+            .setContentTitle(BuildConfig.APP_DISPLAY_NAME)
             .setContentText("헤드폰에 설정을 적용하는 중...")
             .setOngoing(true)
             .setSilent(true)

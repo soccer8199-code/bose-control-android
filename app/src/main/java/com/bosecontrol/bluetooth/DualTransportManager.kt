@@ -102,26 +102,8 @@ class DualTransportManager(private val context: Context) {
     }
 
     @SuppressLint("MissingPermission")
-    fun isClassicAudioConnectedToThisDevice(device: BluetoothDevice): Boolean {
-        // Check hidden BluetoothDevice.isConnected() AND A2DP/HFP profile connection state
-        val deviceConnected = runCatching {
-            val m = BluetoothDevice::class.java.getMethod("isConnected")
-            (m.invoke(device) as? Boolean) == true
-        }.getOrDefault(false)
-
-        if (!deviceConnected) return false
-
-        val adapter = bluetoothAdapter ?: return true
-        val a2dpState = runCatching {
-            adapter.getProfileConnectionState(BluetoothProfile.A2DP)
-        }.getOrDefault(BluetoothProfile.STATE_DISCONNECTED)
-        val headsetState = runCatching {
-            adapter.getProfileConnectionState(BluetoothProfile.HEADSET)
-        }.getOrDefault(BluetoothProfile.STATE_DISCONNECTED)
-
-        return a2dpState == BluetoothProfile.STATE_CONNECTED ||
-            headsetState == BluetoothProfile.STATE_CONNECTED
-    }
+    fun isClassicAudioConnectedToThisDevice(device: BluetoothDevice): Boolean =
+        RfcommConnectionStrategy.isDeviceConnectedViaClassic(device, bluetoothAdapter)
 
     /**
      * Connects to [device] obeying [LinkPolicy]:

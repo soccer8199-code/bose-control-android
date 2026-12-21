@@ -4,24 +4,54 @@ plugins {
     id 'org.jetbrains.kotlin.plugin.compose'
 }
 
-def signingProps = new Properties()
-def signingFileCandidates = [
+// =============================================================================
+// Play Store Branding (edit these 2 lines or override in local.properties
+// with PLAY_APPLICATION_ID / PLAY_APP_NAME to rebrand & rebuild in 1 step)
+// =============================================================================
+def defaultPlayApplicationId = 'com.quietdial.app'
+def defaultPlayAppName = 'QuietDial'
+
+// Load optional local.properties for Play brand / real AdMob IDs (never committed)
+def localProps = new Properties()
+def localPropsFile = rootProject.file('local.properties')
+if (localPropsFile.exists()) {
+    localPropsFile.withInputStream { localProps.load(it) }
+}
+
+def playApplicationId = (localProps.getProperty('PLAY_APPLICATION_ID')?.trim() ?: defaultPlayApplicationId)
+def playAppName = (localProps.getProperty('PLAY_APP_NAME')?.trim() ?: defaultPlayAppName)
+
+// AdMob IDs: uses real IDs from local.properties if present; otherwise Google official test IDs
+def admobAppId = (localProps.getProperty('ADMOB_APP_ID')?.trim() ?: 'ca-app-pub-3940256099942544~3347511713')
+def admobBannerId = (localProps.getProperty('ADMOB_BANNER_ID')?.trim() ?: 'ca-app-pub-3940256099942544/6300978111')
+def admobRewardedId = (localProps.getProperty('ADMOB_REWARDED_ID')?.trim() ?: 'ca-app-pub-3940256099942544/5224354917')
+
+def loadSigningProperties = { List<File> candidates ->
+    def props = new Properties()
+    def found = candidates.find { it != null && it.exists() }
+    if (found != null) {
+        found.withInputStream { props.load(it) }
+    }
+    def storePath = props.getProperty('storeFile')?.trim()
+    def storeFileObj = storePath ? new File(storePath) : null
+    def valid = storeFileObj != null &&
+        storeFileObj.exists() &&
+        props.getProperty('storePassword') &&
+        props.getProperty('keyAlias') &&
+        props.getProperty('keyPassword')
+    return [props: props, storeFile: storeFileObj, valid: valid]
+}
+
+def githubSigning = loadSigningProperties([
     System.getenv('BOSE_SIGNING_PROPS') ? new File(System.getenv('BOSE_SIGNING_PROPS')) : null,
     new File(System.getProperty('user.home'), '.android/bose-control-signing.properties'),
     rootProject.file('keystore.properties')
-].findAll { it != null && it.exists() }
+])
 
-if (!signingFileCandidates.isEmpty()) {
-    signingFileCandidates[0].withInputStream { signingProps.load(it) }
-}
-
-def configuredStoreFile = signingProps.getProperty('storeFile')?.trim()
-def releaseKeystoreFile = configuredStoreFile ? new File(configuredStoreFile) : null
-def hasReleaseKeystore = releaseKeystoreFile != null &&
-    releaseKeystoreFile.exists() &&
-    signingProps.getProperty('storePassword') &&
-    signingProps.getProperty('keyAlias') &&
-    signingProps.getProperty('keyPassword')
+def playSigning = loadSigningProperties([
+    System.getenv('PLAY_SIGNING_PROPS') ? new File(System.getenv('PLAY_SIGNING_PROPS')) : null,
+    new File(System.getProperty('user.home'), '.android/quietdial-play-signing.properties')
+])
 
 android {
     namespace 'com.bosecontrol'
@@ -32,8 +62,8 @@ android {
         applicationId 'com.bosecontrol'
         minSdk 24
         targetSdk 34
-        versionCode 7
-        versionName '0.4.0'
+        versionCode 8
+        versionName '0.5.0'
 
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         vectorDrawables {
@@ -42,12 +72,23 @@ android {
     }
 
     signingConfigs {
-        if (hasReleaseKeystore) {
-            release {
-                storeFile releaseKeystoreFile
-                storePassword signingProps.getProperty('storePassword')
-                keyAlias signingProps.getProperty('keyAlias')
-                keyPassword signingProps.getProperty('keyPassword')
+        if (githubSigning.valid) {
+            githubRelease {
+                storeFile githubSigning.storeFile
+                storePassword githubSigning.props.getProperty('storePassword')
+                keyAlias githubSigning.props.getProperty('keyAlias')
+                keyPassword githubSigning.props.getProperty('keyPassword')
+                enableV1Signing true
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+        if (playSigning.valid) {
+            playRelease {
+                storeFile playSigning.storeFile
+                storePassword playSigning.props.getProperty('storePassword')
+                keyAlias playSigning.props.getProperty('keyAlias')
+                keyPassword playSigning.props.getProperty('keyPassword')
                 enableV1Signing true
                 enableV2Signing true
                 enableV3Signing true
@@ -55,16 +96,52 @@ android {
         }
     }
 
+    flavorDimensions += 'distribution'
+
+    productFlavors {
+        github {
+            dimension 'distribution'
+            applicationId 'com.bosecontrol'
+            buildConfigField 'boolean', 'IS_PLAY_FLAVOR', 'false'
+            buildConfigField 'String', 'APP_DISPLAY_NAME', '"BoseControl"'
+            buildConfigField 'String', 'ADMOB_BANNER_ID', '""'
+            buildConfigField 'String', 'ADMOB_REWARDED_ID', '""'
+            resValue 'string', 'app_name', 'BoseControl'
+            resValue 'string', 'tile_label', 'Bose 프리셋'
+            resValue 'string', 'widget_full_label', 'BoseControl 올인원 (4×2)'
+            resValue 'string', 'widget_compact_label', 'BoseControl 컴팩트 (4×1)'
+            proguardFiles 'proguard-github.pro'
+            if (githubSigning.valid) {
+                signingConfig signingConfigs.githubRelease
+            }
+        }
+
+        play {
+            dimension 'distribution'
+            applicationId playApplicationId
+            buildConfigField 'boolean', 'IS_PLAY_FLAVOR', 'true'
+            buildConfigField 'String', 'APP_DISPLAY_NAME', "\"${playAppName}\""
+            buildConfigField 'String', 'ADMOB_BANNER_ID', "\"${admobBannerId}\""
+            buildConfigField 'String', 'ADMOB_REWARDED_ID', "\"${admobRewardedId}\""
+            resValue 'string', 'app_name', playAppName
+            resValue 'string', 'tile_label', "${playAppName} 프리셋"
+            resValue 'string', 'widget_full_label', "${playAppName} 올인원 (4×2)"
+            resValue 'string', 'widget_compact_label', "${playAppName} 컴팩트 (4×1)"
+            manifestPlaceholders = [admobAppId: admobAppId]
+            if (playSigning.valid) {
+                signingConfig signingConfigs.playRelease
+            }
+        }
+    }
+
     buildTypes {
         debug {
             debuggable true
+            signingConfig signingConfigs.debug
         }
         release {
             minifyEnabled true
             shrinkResources true
-            if (hasReleaseKeystore) {
-                signingConfig signingConfigs.release
-            }
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
@@ -72,6 +149,7 @@ android {
     buildFeatures {
         compose true
         buildConfig true
+        resValues true
     }
 
     compileOptions {
@@ -105,6 +183,10 @@ dependencies {
     implementation 'androidx.compose.material3:material3'
     implementation 'androidx.compose.material:material-icons-extended'
     implementation 'com.google.android.material:material:1.12.0'
+
+    // Google Mobile Ads (AdMob) + UMP Consent SDK — ONLY bundled in Play flavor
+    playImplementation 'com.google.android.gms:play-services-ads:23.6.0'
+    playImplementation 'com.google.android.ump:user-messaging-platform:3.1.0'
 
     debugImplementation 'androidx.compose.ui:ui-tooling'
 

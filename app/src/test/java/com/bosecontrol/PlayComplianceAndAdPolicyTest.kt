@@ -1,0 +1,51 @@
+package com.bosecontrol
+
+import com.bosecontrol.bluetooth.RfcommConnectionStrategy
+import com.bosecontrol.bmap.ads.AdFreeRewardPolicy
+import com.bosecontrol.bmap.ads.AdMobConfig
+import org.junit.Assert.*
+import org.junit.Test
+
+class PlayComplianceAndAdPolicyTest {
+
+    @Test
+    fun flavorConfigurationEnforcesStrictPlayVsGithubSeparation() {
+        if (BuildConfig.IS_PLAY_FLAVOR) {
+            // Play Store compliance invariants
+            assertFalse(
+                "Play flavor MUST NOT use hidden Non-SDK reflection",
+                RfcommConnectionStrategy.USES_HIDDEN_REFLECTION
+            )
+            assertFalse(
+                "Play applicationId must not contain trademark 'bose'",
+                BuildConfig.APPLICATION_ID.contains("bose", ignoreCase = true)
+            )
+            assertFalse(
+                "Play display name must not contain trademark 'bose'",
+                BuildConfig.APP_DISPLAY_NAME.contains("bose", ignoreCase = true)
+            )
+            val resolved = AdMobConfig.resolve(
+                configuredAppId = null,
+                configuredBannerId = BuildConfig.ADMOB_BANNER_ID,
+                configuredRewardedId = BuildConfig.ADMOB_REWARDED_ID
+            )
+            assertTrue("Play flavor must resolve valid AdMob unit IDs", resolved.isValidFormat)
+        } else {
+            // GitHub personal sideload flavor invariants
+            assertEquals("com.bosecontrol", BuildConfig.APPLICATION_ID)
+            assertEquals("BoseControl", BuildConfig.APP_DISPLAY_NAME)
+            assertTrue(RfcommConnectionStrategy.USES_HIDDEN_REFLECTION)
+            assertTrue("GitHub flavor must bundle zero AdMob banner ID", BuildConfig.ADMOB_BANNER_ID.isEmpty())
+            assertTrue("GitHub flavor must bundle zero AdMob rewarded ID", BuildConfig.ADMOB_REWARDED_ID.isEmpty())
+        }
+    }
+
+    @Test
+    fun rewardedAdFreePassLasts24HoursAndExpiresAccurately() {
+        val now = 1_750_000_000_000L
+        val until = AdFreeRewardPolicy.grantExpiryMs(now)
+        assertTrue(AdFreeRewardPolicy.isAdFree(until, now + 1_000L))
+        assertFalse(AdFreeRewardPolicy.isAdFree(until, until + 1L))
+        assertEquals("45분 남음", AdFreeRewardPolicy.formatRemainingKo(now + 45L * 60_000L, now))
+    }
+}
