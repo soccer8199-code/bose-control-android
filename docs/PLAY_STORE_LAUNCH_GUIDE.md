@@ -4,8 +4,20 @@
 
 - **확정 패키지명:** `com.qctap.app` *(상표권 보호를 위해 `bose` 미포함)*
 - **확정 런처 앱명:** `QCTap`
-- **전용 Play 업로드 키스토어:** `C:\Users\Woosik Kim\.android\qctap-play-upload.jks` *(git 외부, 별도 안전 백업 권장)*
+- **전용 Play/Galaxy 업로드 키스토어:** `C:\Users\Woosik Kim\.android\qctap-play-upload.jks` *(git 외부, 별도 안전 백업 권장)*
 - **필요 시 `local.properties` 오버라이드:** `PLAY_APPLICATION_ID` / `PLAY_APP_NAME` 설정으로 코드 수정 없이 재빌드 가능.
+
+### 활성화된 라이브 웹사이트 & 정책 URL (복붙용 — GitHub Pages 활성화 완료)
+- **개발자 웹사이트 URL:** `https://soccer8199-code.github.io/bose-control-android/`
+- **개인정보처리방침 URL:** `https://soccer8199-code.github.io/bose-control-android/privacy-policy.html`
+- **AdMob `app-ads.txt` URL:** `https://soccer8199-code.github.io/bose-control-android/app-ads.txt`
+
+### 준비된 스토어 제출 폴더 & 필수 그래픽 에셋
+- **로컬 일괄 제출 폴더:** `release-dist\store-submission\`
+  - Google Play 업로드용 AAB: `QCTap-v0.5.1-play-release.aab`
+  - 삼성 갤럭시 스토어 무료 선출시용 APK: `QCTap-v0.5.1-play-galaxy-signed.apk`
+  - 고해상도 앱 아이콘 (`512×512` PNG): `store-assets\qctap-icon-512.png` (`docs/store-assets/qctap-icon-512.png`)
+  - Google Play 그래픽 이미지 (`1024×500` PNG): `store-assets\qctap-feature-1024x500.png` (`docs/store-assets/qctap-feature-1024x500.png`)
 
 ---
 
@@ -95,7 +107,28 @@ KEY FEATURES
 | **광고 포함 여부 (App Content > Ads)** | **예, 앱에 광고가 포함되어 있습니다** | Google AdMob 배너 + 선택형 보상형 광고 |
 | **개인정보처리방침 URL** | GitHub Pages 호스팅 URL | `https://soccer8199-code.github.io/bose-control-android/privacy-policy.html` |
 
-> **GitHub Pages 활성화 팁:** GitHub 저장소 `Settings > Pages > Source: Deploy from a branch > main / /docs`로 설정하면 `docs/privacy-policy.html`과 `docs/app-ads.txt`가 즉시 공개 URL로 서빙됩니다.
+> **GitHub Pages 상태:** `main:/docs` 배포가 이미 활성화되어 있어 위 3개 URL(`index.html`, `privacy-policy.html`, `app-ads.txt`)을 스토어 콘솔에 바로 붙여넣으면 됩니다.
+
+---
+
+## 2.5 삼성 갤럭시 스토어 ($0 무료) 선출시 5분 등록 순서
+
+Google Play 신규 개인 계정 14일 비공개 테스트(12명)를 기다리는 동안, **등록비 $0 무료 · 12명 테스트 불필요**인 삼성 갤럭시 스토어에 먼저 정식 출시해 갤럭시 폴드/탭 사용자에게 배포할 수 있습니다!
+
+1. **Samsung Galaxy Store Seller Portal 접속 & 무료 개인 판매자 가입** (`https://seller.samsungapps.com`, 삼성 계정 로그인 → 등록비 무료)
+2. **새 앱 추가 (`Add New Application`) → Android 선택 → 기본 언어(한국어 / English) 설정**
+3. **바이너리 업로드 (`Binary` 탭):**
+   - `release-dist\store-submission\QCTap-v0.5.1-play-galaxy-signed.apk` 업로드 (`com.qctap.app`, `versionCode=9`, `v1+v2+v3` 서명·`zipalign` 검증 완료, `REQUEST_INSTALL_PACKAGES` 0건)
+   - 지원 기기: 자동(Android 7.0+ / API 24+, Z 폴드·갤럭시 탭 포함)
+4. **앱 정보 & 그래픽 입력 (`App Information` 탭):**
+   - 앱 제목: `QCTap - 보스(Bose) 원탭 컨트롤러` / `QCTap: Fast Control for Bose` (반려 시 제목 B 사용)
+   - 설명: 위 1.3절 한국어/영문 상세 설명 복붙
+   - 앱 아이콘: `release-dist\store-submission\store-assets\qctap-icon-512.png` (`512×512`)
+   - 스크린샷: 실기 폰/폴드/탭 스크린샷 4장 이상 첨부
+   - 개인정보처리방침 URL: `https://soccer8199-code.github.io/bose-control-android/privacy-policy.html`
+   - 웹사이트 URL: `https://soccer8199-code.github.io/bose-control-android/`
+   - 광고 포함 여부: **예** (AdMob 배너 + 선택형 보상형)
+5. **심사 제출 (`Submit`):** 보통 **2~5영업일** 내 심사 완료 후 갤럭시 스토어 정식 노출! *(이후 AdMob 실 ID로 교체해 재빌드·업데이트 배포)*
 
 ---
 

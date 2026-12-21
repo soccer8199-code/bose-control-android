@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QCTap — Fast ANC, 10-Band EQ &amp; Home Widget</title>
+  <meta name="description" content="QCTap: Fast local Bluetooth ANC (0-10), 10-band precision EQ, 1-tap presets and One UI 7 home widgets for compatible Bose headphones and earbuds." />
+  <link rel="icon" type="image/png" href="./store-assets/qctap-icon-512.png" />
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f2f4f8;
+      --card: #ffffff;
+      --card-subtle: #eef2f9;
+      --fg: #14171f;
+      --muted: #5a6375;
+      --accent: #1b6ef3;
+      --accent-soft: rgba(27, 110, 243, 0.12);
+      --border: #e1e6f0;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0a0d14;
+        --card: #151924;
+        --card-subtle: #1d2333;
+        --fg: #f0f4fc;
+        --muted: #98a4bc;
+        --accent: #6ea8ff;
+        --accent-soft: rgba(110, 168, 255, 0.14);
+        --border: #252c3e;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 28px 16px 56px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      line-height: 1.65;
+    }
+    main {
+      max-width: 860px;
+      margin: 0 auto;
+    }
+    .hero {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      padding: 32px 28px;
+      margin-bottom: 18px;
+    }
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .app-icon {
+      width: 72px;
+      height: 72px;
+      border-radius: 20px;
+      box-shadow: 0 8px 24px rgba(27, 110, 243, 0.25);
+    }
+    h1 {
+      margin: 0;
+      font-size: 2rem;
+      letter-spacing: -0.02em;
+    }
+    .subtitle {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 1rem;
+    }
+    .feature-img {
+      width: 100%;
+      height: auto;
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      margin: 18px 0 14px;
+      display: block;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 16px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: opacity 0.15s ease;
+    }
+    .btn:hover { opacity: 0.88; }
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+    }
+    .btn-tonal {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .btn-subtle {
+      background: var(--card-subtle);
+      color: var(--fg);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 20px;
+    }
+    .card h2 {
+      margin: 0 0 8px;
+      font-size: 1.05rem;
+      color: var(--accent);
+    }
+    .card p {
+      margin: 0;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+    .disclaimer {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 18px 22px;
+      font-size: 0.86rem;
+      color: var(--muted);
+    }
+    .disclaimer strong { color: var(--fg); }
+    footer {
+      margin-top: 22px;
+      text-align: center;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+      margin: 0 8px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="hero">
+      <div class="brand-row">
+        <img class="app-icon" src="./store-assets/qctap-icon-512.png" alt="QCTap App Icon" />
+        <div>
+          <h1>QCTap</h1>
+          <p class="subtitle">Fast ANC (0–10), 10-Band EQ &amp; One UI 7 Home Widgets · 보스(Bose) 원탭 로컬 컨트롤러</p>
+        </div>
+      </div>
+
+      <p>
+        <strong>QCTap</strong>(<code>com.qctap.app</code>)은 계정 로그인이나 클라우드 없이 로컬 블루투스(Classic / BLE GATT)로
+        호환 가능한 Bose 헤드폰·이어버드의 노이즈 캔슬링(0~10), 상황별 1탭 프리셋, 3밴드+10밴드 하이브리드 EQ,
+        홈 화면 위젯을 즉각 제어하는 초경량 안드로이드 유틸리티입니다.
+      </p>
+      <p style="color: var(--muted); font-size: 0.94rem;">
+        Control compatible Bose headphones and earbuds over local Bluetooth with zero account, zero cloud,
+        tactile 0–10 ANC capsule slider, hybrid 3-band &amp; 10-band precision EQ, and Material You home widgets.
+      </p>
+
+      <img class="feature-img" src="./store-assets/qctap-feature-1024x500.png" alt="QCTap Feature Graphic" />
+
+      <div class="cta-row">
+        <a class="btn btn-primary" href="./privacy-policy.html">개인정보처리방침 / Privacy Policy</a>
+        <a class="btn btn-tonal" href="./app-ads.txt">app-ads.txt</a>
+        <a class="btn btn-subtle" href="https://github.com/soccer8199-code/bose-control-android" target="_blank" rel="noopener">GitHub Repository</a>
+      </div>
+    </section>
+
+    <section class="grid">
+      <article class="card">
+        <h2>Tactile ANC &amp; 1-Tap Presets</h2>
+        <p>0~10 캡슐 노캔 슬라이더, 구형 QC35 이산 ANR(강함/약함/바람/끔), 몰입 오디오 및 상황별 6종 프리셋(커스텀 CRUD)을 원탭 적용합니다.</p>
+      </article>
+      <article class="card">
+        <h2>Hybrid 3-Band + 10-Band EQ</h2>
+        <p>헤드폰 내장 3밴드 EQ와 무루팅 Android 10밴드 정밀 EQ(31Hz~16kHz, 0.5dB 스텝, 오토 프리앰프, 라이브 베지어 커브)를 함께 지원합니다.</p>
+      </article>
+      <article class="card">
+        <h2>One UI 7 Home Widgets</h2>
+        <p>4×2 올인원 및 4×1 컴팩트 Material You 프로스트 글래스 위젯과 퀵세팅 타일을 제공합니다. 위젯에는 광고를 표시하지 않습니다.</p>
+      </article>
+      <article class="card">
+        <h2>Broad Model Compatibility</h2>
+        <p>QC Ultra HP (Gen 1/2), QC Ultra Earbuds (Gen 1/2), QC Earbuds II, Ultra Open, QC Headphones (2023/SC), QC45, NC 700, QC35/35 II 등을 지원합니다.</p>
+      </article>
+    </section>
+
+    <section class="disclaimer">
+      <strong>면책 안내 / Disclaimer:</strong>
+      QCTap은 독립 개발자가 제작한 비공식 유틸리티 앱이며 Bose Corporation과 제휴하거나 승인받은 공식 앱이 아닙니다.
+      "Bose" 및 제품명은 각 권리자의 상표이며 호환성 표기를 위해서만 언급됩니다.<br />
+      QCTap is an independent, unofficial utility app not affiliated with or endorsed by Bose Corporation.
+    </section>
+
+    <footer>
+      <a href="./privacy-policy.html">Privacy Policy</a> ·
+      <a href="./app-ads.txt">app-ads.txt</a> ·
+      <a href="https://github.com/soccer8199-code/bose-control-android" target="_blank" rel="noopener">Source &amp; Support</a>
+    </footer>
+  </main>
+</body>
+</html>
