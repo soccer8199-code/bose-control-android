@@ -8,7 +8,7 @@ import android.os.Bundle
 class BoseCompactWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
         for (id in appWidgetIds) {
-            BoseWidgetUpdater.updateCompactWidget(context, appWidgetManager, id)
+            BoseWidgetUpdater.updateCompactWidget(context, appWidgetManager, id, appWidgetManager.getAppWidgetOptions(id))
         }
     }
 
@@ -18,6 +18,6 @@ class BoseCompactWidgetProvider : AppWidgetProvider() {
         appWidgetId: Int,
         newOptions: Bundle?
     ) {
-        BoseWidgetUpdater.updateCompactWidget(context, appWidgetManager, appWidgetId)
+        BoseWidgetUpdater.updateCompactWidget(context, appWidgetManager, appWidgetId, newOptions)
     }
 }

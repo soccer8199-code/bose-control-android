@@ -114,7 +114,7 @@ object BuiltInPresets {
         SituationPreset(
             id = ID_CAFE,
             name = "카페·사무실 대화",
-            shortName = "카페",
+            shortName = "대화",
             iconKey = "cafe",
             description = "주변 소리 적당히 허용",
             ancLevel = 4,
