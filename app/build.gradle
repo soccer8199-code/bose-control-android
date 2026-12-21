@@ -8,8 +8,8 @@ plugins {
 // Play Store Branding (edit these 2 lines or override in local.properties
 // with PLAY_APPLICATION_ID / PLAY_APP_NAME to rebrand & rebuild in 1 step)
 // =============================================================================
-def defaultPlayApplicationId = 'com.quietdial.app'
-def defaultPlayAppName = 'QuietDial'
+def defaultPlayApplicationId = 'com.qctap.app'
+def defaultPlayAppName = 'QCTap'
 
 // Load optional local.properties for Play brand / real AdMob IDs (never committed)
 def localProps = new Properties()
@@ -50,7 +50,7 @@ def githubSigning = loadSigningProperties([
 
 def playSigning = loadSigningProperties([
     System.getenv('PLAY_SIGNING_PROPS') ? new File(System.getenv('PLAY_SIGNING_PROPS')) : null,
-    new File(System.getProperty('user.home'), '.android/quietdial-play-signing.properties')
+    new File(System.getProperty('user.home'), '.android/qctap-play-signing.properties')
 ])
 
 android {
@@ -62,8 +62,8 @@ android {
         applicationId 'com.bosecontrol'
         minSdk 24
         targetSdk 34
-        versionCode 8
-        versionName '0.5.0'
+        versionCode 9
+        versionName '0.5.1'
 
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         vectorDrawables {

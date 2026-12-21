@@ -1,57 +1,40 @@
-# QuietDial — Google Play 스토어 정식 출시 실전 가이드 (`v0.5.0`)
+# QCTap — Google Play 스토어 정식 출시 실전 가이드 (`v0.5.1`)
 
-이 가이드는 오너가 **`play` flavor (`QuietDial`, `com.quietdial.app`)** `.aab` 번들을 Google Play Console에 바로 등록·심사 통과하고 AdMob 수익화를 시작할 수 있도록 정리한 복붙용 런칭 패키지입니다.
+최종 확정된 Google Play 출시 브랜드 **`QCTap` (`com.qctap.app`)** `.aab` 번들을 Play Console에 바로 등록·심사 통과하고 AdMob 수익화를 시작하기 위한 최종 복붙용 런칭 패키지입니다.
 
----
-
-## 1. 1줄 리브랜딩 & 추천 브랜드 후보 6종
-
-아직 최종 앱 이름을 고민 중이라면 아래 중 하나를 선택해 `app/build.gradle` 최상단(또는 `local.properties`) 2줄만 수정해 즉시 리브랜딩할 수 있습니다. *(상표권 보호를 위해 패키지명과 런처명에는 `bose`를 절대 포함하지 마세요.)*
-
-| 후보 | 영문 앱명 | 패키지명 예시 | 특징 |
-| --- | --- | --- | --- |
-| 1 (기본) | **QuietDial** | `com.quietdial.app` | 노캔 다이얼·정밀 제어 직관성 최고 |
-| 2 | **HushControl** | `com.hushcontrol.app` | 정숙·노이즈 캔슬링 감성 |
-| 3 | **CalmDeck** | `com.calmdeck.app` | 위젯·대시보드(Deck) 강조 |
-| 4 | **WaveDial** | `com.wavedial.app` | 10밴드 EQ 파형 + 다이얼 결합 |
-| 5 | **SilenceHub** | `com.silencehub.app` | 다중 기기 통합 허브 느낌 |
-| 6 | **SoundCraft** | `com.soundcraft.eq` | 정밀 10밴드 EQ 튜닝 강조 |
-
-### 1줄 리브랜딩 방법 (`local.properties` 또는 `app/build.gradle` 최상단)
-```properties
-# local.properties (git 무시 파일 — 여기 넣으면 코드 수정 없이 즉시 적용)
-PLAY_APPLICATION_ID=com.quietdial.app
-PLAY_APP_NAME=QuietDial
-```
+- **확정 패키지명:** `com.qctap.app` *(상표권 보호를 위해 `bose` 미포함)*
+- **확정 런처 앱명:** `QCTap`
+- **전용 Play 업로드 키스토어:** `C:\Users\Woosik Kim\.android\qctap-play-upload.jks` *(git 외부, 별도 안전 백업 권장)*
+- **필요 시 `local.properties` 오버라이드:** `PLAY_APPLICATION_ID` / `PLAY_APP_NAME` 설정으로 코드 수정 없이 재빌드 가능.
 
 ---
 
-## 2. 스토어 등록정보 복붙 초안 (한국어 + 영문)
+## 1. 스토어 등록정보 최종 복붙 초안 (한국어 + 영문)
 
-### 2.1 앱 제목 (30자 이내)
-- **한국어 제목 A (우선 시도):** `콰이어트다이얼 - 보스(Bose) 노캔·EQ` *(24자)*
-- **한국어 제목 B (상표권 봇 반려 시 백업):** `콰이어트다이얼 - 노캔·10밴드 EQ·위젯` *(22자)*
-- **영문 제목 A (우선 시도):** `QuietDial: ANC & EQ for Bose` *(28자)*
-- **영문 제목 B (상표권 봇 반려 시 백업):** `QuietDial: ANC, EQ & Widget` *(27자)*
+### 1.1 앱 제목 (30자 이내)
+- **한국어 제목 A (우선 시도):** `QCTap - 보스(Bose) 원탭 컨트롤러` *(23자)*
+- **한국어 제목 B (상표권 봇 반려 시 백업):** `QCTap - 빠른 노캔·10밴드 EQ·위젯` *(21자)*
+- **영문 제목 A (우선 시도):** `QCTap: Fast Control for Bose` *(28자)*
+- **영문 제목 B (상표권 봇 반려 시 백업):** `QCTap: Fast ANC, EQ & Widget` *(28자)*
 
-### 2.2 짧은 설명 (80자 이내, ASO 최적화)
+### 1.2 짧은 설명 (80자 이내, ASO 최적화)
 - **한국어 (64자):**
-  > 계정·클라우드 없이 로컬 블루투스로 보스(Bose) 헤드폰·이어버드의 노캔(0~10), 10밴드 EQ, 홈 위젯을 1탭 제어하세요.
-- **영문 (78자):**
-  > Local Bluetooth controller for Bose ANC (0-10), 10-band EQ, presets & widgets.
+  > 계정·클라우드 없이 로컬 블루투스로 보스(Bose) 헤드폰·이어버드의 노캔(0~10), 10밴드 EQ, 홈 위젯을 원탭 제어하세요.
+- **영문 (77자):**
+  > Fast local Bluetooth ANC (0-10), 10-band EQ, 1-tap presets & widgets for Bose.
 
-### 2.3 상세 설명 (복붙용 — 최상단 비공식 면책 문구 포함)
+### 1.3 상세 설명 (복붙용 — 최상단 비공식 면책 문구 포함)
 
 #### 한국어 상세 설명
 ```text
-※ 안내: QuietDial은 독립 개발자가 제작한 비공식 유틸리티 앱이며, Bose Corporation과 제휴하거나 승인받은 공식 앱이 아닙니다. "Bose" 및 제품명은 각 권리자의 상표이며 호환성 표기를 위해서만 언급됩니다.
+※ 안내: QCTap은 독립 개발자가 제작한 비공식 유틸리티 앱이며, Bose Corporation과 제휴하거나 승인받은 공식 앱이 아닙니다. "Bose" 및 제품명은 각 권리자의 상표이며 호환성 표기를 위해서만 언급됩니다.
 
 계정 로그인도, 클라우드 동기화도 없이.
-내 안드로이드 폰·태블릿에서 블루투스로 직접 제어하는 초경량 노이즈 캔슬링 & 이퀄라이저 컨트롤러, QuietDial.
+내 안드로이드 폰·태블릿에서 블루투스로 즉시 제어하는 초경량 원탭 노이즈 캔슬링 & 이퀄라이저 컨트롤러, QCTap.
 
 ■ 핵심 기능
-1. 정밀 노이즈 캔슬링(ANC) 제어
-- 촉각적 0~10 캡슐 슬라이더로 노이즈 캔슬링 강도를 세밀하게 조절
+1. 정밀 노이즈 캔슬링(ANC) 원탭 제어
+- 촉각적 0~10 캡슐 슬라이더로 노이즈 캔슬링 강도를 1단계 단위로 세밀하게 조절
 - 구형 모델(QC35/35 II)의 이산 ANR(강함/약함/바람/끔) 자동 대응
 - 몰입 오디오(끔/정적/동적), 바람 차단, ActiveSense 원탭 제어
 
@@ -60,7 +43,7 @@ PLAY_APP_NAME=QuietDial
 - 현재 설정 덮어쓰기, 나만의 프리셋 추가·편집·삭제 지원
 
 3. 하이브리드 사운드 EQ (내장 3밴드 + Android 정밀 10밴드)
-- 헤드폰 내장 3밴드 EQ (모든 연결 기기에서 유지) + 최적 프리셋 7종
+- 헤드폰 내장 3밴드 EQ (폰·태블릿·PC 모든 연결 기기에서 유지) + 최적 프리셋 7종
 - 무루팅 Android 정밀 10밴드 EQ (31Hz~16kHz, 0.5dB 스텝, 클리핑 방지 오토 프리앰프, 0dB 리미터, 라이브 베지어 커브) + 기본 8종 & 커스텀 프리셋 무제한 생성
 
 4. 홈 화면 위젯 2종 & 퀵세팅 타일
@@ -73,16 +56,16 @@ PLAY_APP_NAME=QuietDial
 - Ultra Open Earbuds
 - QuietComfort Headphones (2023/SC), QC45, NC 700, QC35 / QC35 II 등
 
-■ 프라이버시 우선
+■ 프라이버시 우선 & 쾌적한 UX
 - 로그인/계정 불필요, 블루투스 명령은 오직 기기 간 로컬로만 통신합니다.
 - 강제 전면 광고 없음! 하단 배너만 표시되며, 원할 때 짧은 보상형 광고 1회 시청으로 24시간 배너를 숨길 수 있습니다.
 ```
 
 #### 영문 상세 설명
 ```text
-Disclaimer: QuietDial is an independent, unofficial utility app and is not affiliated with, endorsed by, or sponsored by Bose Corporation. "Bose" and related product names are trademarks of their respective owners and are used solely to indicate compatibility.
+Disclaimer: QCTap is an independent, unofficial utility app and is not affiliated with, endorsed by, or sponsored by Bose Corporation. "Bose" and related product names are trademarks of their respective owners and are used solely to indicate compatibility.
 
-Control your compatible Bose headphones and earbuds over local Bluetooth — no account, no cloud, no bloat.
+Control your compatible Bose headphones and earbuds over local Bluetooth in one tap — no account, no cloud, no bloat.
 
 KEY FEATURES
 • Tactile ANC Control: Smooth 0–10 capsule ANC slider, discrete 4-mode ANR for legacy models (High/Low/Wind/Off), Immersive Audio, and Wind Block toggles.
@@ -97,7 +80,7 @@ KEY FEATURES
 
 ---
 
-## 3. Play Console 데이터 보안(Data Safety) 설문 정확한 체크표
+## 2. Play Console 데이터 보안(Data Safety) 설문 정확한 체크표
 
 | 항목 | 선택 값 | 사유 |
 | --- | --- | --- |
@@ -112,25 +95,25 @@ KEY FEATURES
 | **광고 포함 여부 (App Content > Ads)** | **예, 앱에 광고가 포함되어 있습니다** | Google AdMob 배너 + 선택형 보상형 광고 |
 | **개인정보처리방침 URL** | GitHub Pages 호스팅 URL | `https://soccer8199-code.github.io/bose-control-android/privacy-policy.html` |
 
-> **GitHub Pages 활성화 팁:** GitHub 레포지토리 `Settings > Pages > Source: Deploy from a branch > main / /docs`로 설정하면 `docs/privacy-policy.html`과 `docs/app-ads.txt`가 즉시 공개 URL로 서빙됩니다!
+> **GitHub Pages 활성화 팁:** GitHub 저장소 `Settings > Pages > Source: Deploy from a branch > main / /docs`로 설정하면 `docs/privacy-policy.html`과 `docs/app-ads.txt`가 즉시 공개 URL로 서빙됩니다.
 
 ---
 
-## 4. 신규 개인 개발자 계정 14일 비공개 테스트(12명) 통과 체크리스트
+## 3. 신규 개인 개발자 계정 14일 비공개 테스트(12명) 통과 체크리스트
 
-1. [ ] **Play Console 앱 만들기** → 패키지명 `com.quietdial.app` (또는 확정한 ID) 확인
-2. [ ] **앱 서명(Play App Signing)** 활성화 후 첫 업로드를 `QuietDial-v0.5.0-play-release.aab` (전용 업로드 키 `quietdial-play-upload.jks` 서명)로 진행
+1. [ ] **Play Console 앱 만들기** → 패키지명 `com.qctap.app` 확인
+2. [ ] **앱 서명(Play App Signing)** 활성화 후 첫 업로드를 `QCTap-v0.5.1-play-release.aab` (전용 업로드 키 `qctap-play-upload.jks` 서명)로 진행
 3. [ ] **스토어 등록정보 + 그래픽 에셋 준비:**
    - 앱 아이콘 `512×512 PNG`, 그래픽 이미지 `1024×500 PNG`
-   - 휴대전화 스크린샷 최소 2장 + 태블릿(7"/10") 스크린샷 2장 (폴드 펼침/탭 S9 울트라 2패널 UI 강점 어필!)
+   - 휴대전화 스크린샷 최소 2장 + 태블릿(7"/10") 스크린샷 2장 (폴드 펼침/탭 S9 울트라 2패널 UI 강조)
 4. [ ] **비공개 테스트 트랙(Closed Testing)** 생성 → 테스터 이메일 12명 이상(권장 15~20명, 중도 이탈 대비) 등록
 5. [ ] **14일 연속 옵트인 유지:** 12명 이상이 옵트인 링크 수락 후 앱 설치, 14일 동안 유지하며 최소 1회 버전 업데이트(`versionCode` +1) 배포 권장
-6. [ ] **프로덕션 액세스 신청 설문 작성:** 테스터 피드백 반영 내역(예: 멀티모델 프로브 안정화, 위젯 레이아웃 개선 등) 구체적으로 기술
+6. [ ] **프로덕션 액세스 신청 설문 작성:** 테스터 피드백 반영 내역(멀티모델 프로브 안정화, 위젯 레이아웃 개선 등) 구체적 기술
 7. [ ] **AdMob 실 ID 전환 & `app-ads.txt` 검증** 후 프로덕션 정식 배포!
 
 ---
 
-## 5. AdMob 실 ID 교체 후 `.aab` 재빌드 1줄 명령어
+## 4. AdMob 실 ID 교체 후 `.aab` 재빌드 1줄 명령어
 
 `local.properties` (git 추적 제외)에 발급받은 실제 AdMob ID를 추가하세요:
 

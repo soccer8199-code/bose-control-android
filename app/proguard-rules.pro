@@ -1,4 +1,4 @@
-# BoseControl / QuietDial Release R8 / ProGuard Rules
+# BoseControl / QCTap Release R8 / ProGuard Rules
 
 # 1. Preserve BMAP protocol models, enums (valueOf), codecs, and preset serializers
 -keep class com.bosecontrol.bmap.** { *; }

@@ -122,13 +122,14 @@ data class DiagnosticReport(
     val probeResults: List<ProbeResult>,
     val notes: List<String> = emptyList(),
     val tenBandEqDiag: TenBandEqDiagnostic? = null,
-    val deviceProfileDiag: DeviceProfileDiagnostic? = null
+    val deviceProfileDiag: DeviceProfileDiagnostic? = null,
+    val appDisplayName: String = "BoseControl"
 )
 
 object DiagnosticFormatter {
     fun formatMasked(report: DiagnosticReport): String {
         val sb = StringBuilder()
-        sb.appendLine("=== BoseControl Diagnostic Report ===")
+        sb.appendLine("=== ${report.appDisplayName} Diagnostic Report ===")
         sb.appendLine("Generated: ${report.generatedAtIso}")
         sb.appendLine("App: v${report.appVersionName} (${report.appVersionCode})")
         sb.appendLine("Device: ${report.deviceModel} | Android ${report.androidVersion} (API ${report.apiLevel})")

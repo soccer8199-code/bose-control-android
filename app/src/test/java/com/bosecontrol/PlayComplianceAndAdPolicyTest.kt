@@ -11,7 +11,9 @@ class PlayComplianceAndAdPolicyTest {
     @Test
     fun flavorConfigurationEnforcesStrictPlayVsGithubSeparation() {
         if (BuildConfig.IS_PLAY_FLAVOR) {
-            // Play Store compliance invariants
+            // Play Store compliance & finalized QCTap branding invariants
+            assertEquals("com.qctap.app", BuildConfig.APPLICATION_ID)
+            assertEquals("QCTap", BuildConfig.APP_DISPLAY_NAME)
             assertFalse(
                 "Play flavor MUST NOT use hidden Non-SDK reflection",
                 RfcommConnectionStrategy.USES_HIDDEN_REFLECTION

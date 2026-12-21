@@ -1752,7 +1752,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             probeResults = probes,
             notes = _state.value.runtimeNotes + listOfNotNull(connectRes.exceptionOrNull()?.message),
             tenBandEqDiag = tenBandDiag,
-            deviceProfileDiag = profileDiag
+            deviceProfileDiag = profileDiag,
+            appDisplayName = BuildConfig.APP_DISPLAY_NAME
         )
 
         val formatted = DiagnosticFormatter.formatMasked(report)
