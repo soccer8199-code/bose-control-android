@@ -1,0 +1,163 @@
+package com.bosecontrol.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import com.bosecontrol.bmap.preset.BuiltInPresets
+import com.bosecontrol.bmap.preset.EqPreset
+import com.bosecontrol.bmap.preset.PresetStoreCodec
+import com.bosecontrol.bmap.preset.SituationPreset
+import com.bosecontrol.bmap.protocol.AudioSettings
+import com.bosecontrol.bmap.protocol.EqSettings
+import com.bosecontrol.bmap.protocol.HeadphoneMode
+import com.bosecontrol.bmap.protocol.SpatialMode
+import com.bosecontrol.bmap.transport.LinkPolicy
+import com.bosecontrol.bmap.transport.TransportKind
+
+data class CachedWidgetState(
+    val connected: Boolean,
+    val deviceName: String,
+    val batteryPercent: Int?,
+    val isCharging: Boolean,
+    val ancLevel: Int,
+    val spatial: SpatialMode,
+    val windBlock: Boolean,
+    val activeSense: Boolean,
+    val currentMode: HeadphoneMode,
+    val activePresetId: String?,
+    val activePresetName: String?,
+    val transportKind: TransportKind,
+    val statusBadge: String?,
+    val isBusy: Boolean
+)
+
+class AppPreferences(context: Context) {
+    private val prefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun loadSituationPresets(): List<SituationPreset> =
+        PresetStoreCodec.decodeSituationPresets(prefs.getString(KEY_SITUATION_PRESETS, null))
+
+    fun saveSituationPresets(presets: List<SituationPreset>) {
+        prefs.edit().putString(KEY_SITUATION_PRESETS, PresetStoreCodec.encodeSituationPresets(presets)).apply()
+    }
+
+    fun resetSituationPresets(): List<SituationPreset> {
+        val defaults = BuiltInPresets.defaultSituationPresets
+        saveSituationPresets(defaults)
+        return defaults
+    }
+
+    fun loadEqPresets(): List<EqPreset> =
+        PresetStoreCodec.decodeEqPresets(prefs.getString(KEY_EQ_PRESETS, null))
+
+    fun saveEqPresets(presets: List<EqPreset>) {
+        prefs.edit().putString(KEY_EQ_PRESETS, PresetStoreCodec.encodeEqPresets(presets)).apply()
+    }
+
+    fun resetEqPresets(): List<EqPreset> {
+        val defaults = BuiltInPresets.defaultEqPresets
+        saveEqPresets(defaults)
+        return defaults
+    }
+
+    fun getSelectedDeviceMac(): String? = prefs.getString(KEY_SELECTED_MAC, null)
+
+    fun setSelectedDeviceMac(mac: String?) {
+        prefs.edit().putString(KEY_SELECTED_MAC, mac).apply()
+    }
+
+    fun getLinkPolicy(): LinkPolicy = LinkPolicy.fromName(prefs.getString(KEY_LINK_POLICY, null))
+
+    fun setLinkPolicy(policy: LinkPolicy) {
+        prefs.edit().putString(KEY_LINK_POLICY, policy.name).apply()
+    }
+
+    fun saveCachedState(state: CachedWidgetState) {
+        prefs.edit()
+            .putBoolean(KEY_LAST_CONNECTED, state.connected)
+            .putString(KEY_LAST_DEVICE_NAME, state.deviceName)
+            .putInt(KEY_LAST_BATTERY, state.batteryPercent ?: -1)
+            .putBoolean(KEY_LAST_CHARGING, state.isCharging)
+            .putInt(KEY_LAST_ANC, state.ancLevel.coerceIn(0, 10))
+            .putString(KEY_LAST_SPATIAL, state.spatial.name)
+            .putBoolean(KEY_LAST_WIND, state.windBlock)
+            .putBoolean(KEY_LAST_ACTIVESENSE, state.activeSense)
+            .putString(KEY_LAST_MODE, state.currentMode.name)
+            .putString(KEY_LAST_PRESET_ID, state.activePresetId)
+            .putString(KEY_LAST_PRESET_NAME, state.activePresetName)
+            .putString(KEY_LAST_TRANSPORT, state.transportKind.name)
+            .putString(KEY_LAST_STATUS_BADGE, state.statusBadge)
+            .putBoolean(KEY_LAST_BUSY, state.isBusy)
+            .apply()
+    }
+
+    fun loadCachedState(): CachedWidgetState {
+        val bat = prefs.getInt(KEY_LAST_BATTERY, -1)
+        val spatial = runCatching {
+            SpatialMode.valueOf(prefs.getString(KEY_LAST_SPATIAL, SpatialMode.OFF.name)!!)
+        }.getOrDefault(SpatialMode.OFF)
+        val mode = runCatching {
+            HeadphoneMode.valueOf(prefs.getString(KEY_LAST_MODE, HeadphoneMode.UNKNOWN.name)!!)
+        }.getOrDefault(HeadphoneMode.UNKNOWN)
+        val transport = runCatching {
+            TransportKind.valueOf(prefs.getString(KEY_LAST_TRANSPORT, TransportKind.NONE.name)!!)
+        }.getOrDefault(TransportKind.NONE)
+
+        return CachedWidgetState(
+            connected = prefs.getBoolean(KEY_LAST_CONNECTED, false),
+            deviceName = prefs.getString(KEY_LAST_DEVICE_NAME, "Bose QC Ultra 2") ?: "Bose QC Ultra 2",
+            batteryPercent = if (bat in 0..100) bat else null,
+            isCharging = prefs.getBoolean(KEY_LAST_CHARGING, false),
+            ancLevel = prefs.getInt(KEY_LAST_ANC, 6).coerceIn(0, 10),
+            spatial = spatial,
+            windBlock = prefs.getBoolean(KEY_LAST_WIND, false),
+            activeSense = prefs.getBoolean(KEY_LAST_ACTIVESENSE, false),
+            currentMode = mode,
+            activePresetId = prefs.getString(KEY_LAST_PRESET_ID, null),
+            activePresetName = prefs.getString(KEY_LAST_PRESET_NAME, null),
+            transportKind = transport,
+            statusBadge = prefs.getString(KEY_LAST_STATUS_BADGE, null),
+            isBusy = prefs.getBoolean(KEY_LAST_BUSY, false)
+        )
+    }
+
+    fun saveLastEq(eq: EqSettings) {
+        prefs.edit()
+            .putInt(KEY_LAST_EQ_BASS, eq.bass)
+            .putInt(KEY_LAST_EQ_MID, eq.mid)
+            .putInt(KEY_LAST_EQ_TREBLE, eq.treble)
+            .apply()
+    }
+
+    fun loadLastEq(): EqSettings = EqSettings(
+        bass = prefs.getInt(KEY_LAST_EQ_BASS, 0),
+        mid = prefs.getInt(KEY_LAST_EQ_MID, 0),
+        treble = prefs.getInt(KEY_LAST_EQ_TREBLE, 0)
+    ).clamped()
+
+    companion object {
+        private const val PREFS_NAME = "bose_control_prefs"
+        private const val KEY_SITUATION_PRESETS = "situation_presets_json"
+        private const val KEY_EQ_PRESETS = "eq_presets_json"
+        private const val KEY_SELECTED_MAC = "selected_mac"
+        private const val KEY_LINK_POLICY = "link_policy"
+
+        private const val KEY_LAST_CONNECTED = "last_connected"
+        private const val KEY_LAST_DEVICE_NAME = "last_device_name"
+        private const val KEY_LAST_BATTERY = "last_battery"
+        private const val KEY_LAST_CHARGING = "last_charging"
+        private const val KEY_LAST_ANC = "last_anc"
+        private const val KEY_LAST_SPATIAL = "last_spatial"
+        private const val KEY_LAST_WIND = "last_wind"
+        private const val KEY_LAST_ACTIVESENSE = "last_activesense"
+        private const val KEY_LAST_MODE = "last_mode"
+        private const val KEY_LAST_PRESET_ID = "last_preset_id"
+        private const val KEY_LAST_PRESET_NAME = "last_preset_name"
+        private const val KEY_LAST_TRANSPORT = "last_transport"
+        private const val KEY_LAST_STATUS_BADGE = "last_status_badge"
+        private const val KEY_LAST_BUSY = "last_busy"
+        private const val KEY_LAST_EQ_BASS = "last_eq_bass"
+        private const val KEY_LAST_EQ_MID = "last_eq_mid"
+        private const val KEY_LAST_EQ_TREBLE = "last_eq_treble"
+    }
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BoseControl</string>
+    <string name="tile_label">Bose 프리셋</string>
+    <string name="widget_full_label">BoseControl 올인원 (4×2)</string>
+    <string name="widget_full_desc">상황별 프리셋 6종 1탭 전환, 노캔(ANC 0~10) 세그먼트 바 조절, 몰입·바람차단 퀵토글</string>
+    <string name="widget_compact_label">BoseControl 컴팩트 (4×1)</string>
+    <string name="widget_compact_desc">핵심 프리셋 4종 1탭 전환 + 노캔(ANC 0~10) 세그먼트 바 조절</string>
+</resources>

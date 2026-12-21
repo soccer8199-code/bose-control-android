@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="vertical"
+    android:padding="10dp">
+
+    <!-- Header: Status dot, device name, battery/mode, refresh -->
+    <LinearLayout
+        android:id="@+id/widget_header_row"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingBottom="6dp">
+
+        <TextView
+            android:id="@+id/txt_conn_dot"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingEnd="6dp"
+            android:text="○"
+            android:textColor="#94A3B8"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/txt_device_name"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="Bose QC Ultra 2"
+            android:textColor="#F8FAFC"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/txt_battery_status"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingStart="6dp"
+            android:paddingEnd="8dp"
+            android:text="--% · ANC 6"
+            android:textColor="#CBD5E1"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/btn_refresh"
+            android:layout_width="28dp"
+            android:layout_height="24dp"
+            android:background="@drawable/widget_anc_btn"
+            android:gravity="center"
+            android:text="↻"
+            android:textColor="#E2E8F0"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Situation Presets Grid: Row 1 (3 buttons) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingBottom="4dp">
+
+        <TextView
+            android:id="@+id/btn_preset_0"
+            android:layout_width="0dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_chip_inactive"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:text="버스 (6)"
+            android:textColor="#E2E8F0"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_preset_1"
+            android:layout_width="0dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_chip_inactive"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:text="집중 (10)"
+            android:textColor="#E2E8F0"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_preset_2"
+            android:layout_width="0dp"
+            android:layout_height="30dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_chip_inactive"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:text="영화 (9)"
+            android:textColor="#E2E8F0"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Situation Presets Grid: Row 2 (3 buttons) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:paddingBottom="6dp">
+
+        <TextView
+            android:id="@+id/btn_preset_3"
+            android:layout_width="0dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_chip_inactive"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:text="이동 (9)"
+            android:textColor="#E2E8F0"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_preset_4"
+            android:layout_width="0dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_chip_inactive"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:text="카페 (4)"
+            android:textColor="#E2E8F0"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_preset_5"
+            android:layout_width="0dp"
+            android:layout_height="30dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_chip_inactive"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="4dp"
+            android:paddingEnd="4dp"
+            android:text="투명 (0)"
+            android:textColor="#E2E8F0"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Interactive ANC 0..10 Bar: [-] + 11 clickable segments + [+] + value -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingBottom="6dp">
+
+        <TextView
+            android:id="@+id/btn_anc_minus"
+            android:layout_width="28dp"
+            android:layout_height="26dp"
+            android:layout_marginEnd="4dp"
+            android:background="@drawable/widget_anc_btn"
+            android:gravity="center"
+            android:text="−"
+            android:textColor="#F8FAFC"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView android:id="@+id/anc_seg_0" android:layout_width="0dp" android:layout_height="18dp" android:layout_marginEnd="2dp" android:layout_weight="1" android:background="@drawable/widget_anc_seg_empty" android:gravity="center" android:text="0" android:textColor="#94A3B8" android:textSize="8sp" />
+            <TextView android:id="@+id/anc_seg_1" android:layout_width="0dp" android:layout_height="18dp" android:layout_marginEnd="2dp" android:layout_weight="1" android:background="@drawable/widget_anc_seg_filled" />
+            <TextView android:id="@+id/anc_seg_2" android:layout_width="0dp" android:layout_height="18dp" android:layout_marginEnd="2dp" android:layout_weight="1" android:background="@drawable/widget_anc_seg_filled" />
+            <TextView android:id="@+id/anc_seg_3" android:layout_width="0dp" android:layout_height="18dp" android:layout_marginEnd="2dp" android:layout_weight="1" android:background="@drawable/widget_anc_seg_filled" />
+            <TextView android:id="@+id/anc_seg_4" android:layout_width="0dp" android:layout_height="18dp" android:layout_marginEnd="2dp" android:layout_weight="1" android:background="@drawable/widget_anc_seg_filled" />
+            <TextView android:id="@+id/anc_seg_5" android:layout_width="0dp" android:layout_height="18dp" android:layout_marginEnd="2dp" android:layout_weight="1" android:background="@drawable/widget_anc_seg_filled" />
+            <TextView android:id="@+id/anc_seg_6" android:layout_width="0dp" android:layout_height="18dp" android:layout_marginEnd="2dp" android:layout_weight="1" android:background="@drawable/widget_anc_seg_exact" />
+            <TextView android:id="@+id/anc_seg_7" android:layout_width="0dp" android:layout_height="18dp" android:layout_marginEnd="2dp" android:layout_weight="1" android:background="@drawable/widget_anc_seg_empty" />
+            <TextView android:id="@+id/anc_seg_8" android:layout_width="0dp" android:layout_height="18dp" android:layout_marginEnd="2dp" android:layout_weight="1" android:background="@drawable/widget_anc_seg_empty" />
+            <TextView android:id="@+id/anc_seg_9" android:layout_width="0dp" android:layout_height="18dp" android:layout_marginEnd="2dp" android:layout_weight="1" android:background="@drawable/widget_anc_seg_empty" />
+            <TextView android:id="@+id/anc_seg_10" android:layout_width="0dp" android:layout_height="18dp" android:layout_weight="1" android:background="@drawable/widget_anc_seg_empty" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/btn_anc_plus"
+            android:layout_width="28dp"
+            android:layout_height="26dp"
+            android:layout_marginStart="4dp"
+            android:background="@drawable/widget_anc_btn"
+            android:gravity="center"
+            android:text="+"
+            android:textColor="#F8FAFC"
+            android:textSize="14sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/txt_anc_value"
+            android:layout_width="46dp"
+            android:layout_height="wrap_content"
+            android:gravity="end"
+            android:paddingStart="4dp"
+            android:text="ANC 6"
+            android:textColor="#38BDF8"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Bottom quick toggles: Spatial cycle & Wind Block -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/btn_toggle_spatial"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_marginEnd="4dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_chip_inactive"
+            android:gravity="center"
+            android:text="몰입: 끔"
+            android:textColor="#E2E8F0"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btn_toggle_wind"
+            android:layout_width="0dp"
+            android:layout_height="26dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_chip_inactive"
+            android:gravity="center"
+            android:text="바람차단 OFF"
+            android:textColor="#E2E8F0"
+            android:textSize="11sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>

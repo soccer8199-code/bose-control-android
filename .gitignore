@@ -1,0 +1,25 @@
+# Gradle & Build
+.gradle/
+build/
+**/build/
+*.apk
+*.aab
+*.ap_
+*.dex
+SHA256SUMS.txt
+release-dist/
+
+# Local & IDE
+local.properties
+.idea/
+*.iml
+.kotlin/
+.DS_Store
+Thumbs.db
+
+# Keystores & Signing Secrets (NEVER commit)
+*.jks
+*.keystore
+*.p12
+keystore.properties
+signing.properties
