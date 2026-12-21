@@ -1,6 +1,8 @@
 package com.bosecontrol.ui.components
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import com.bosecontrol.bmap.diag.PrivacyMasker
 import com.bosecontrol.bmap.preset.EqPreset
 import com.bosecontrol.bmap.preset.SituationPreset
+import com.bosecontrol.bmap.preset.TenBandEqPreset
 import com.bosecontrol.bmap.protocol.AudioSettings
 import com.bosecontrol.bmap.protocol.EqSettings
 import com.bosecontrol.bmap.protocol.HeadphoneMode
@@ -32,6 +35,8 @@ fun SituationPresetEditorSheet(
     initial: SituationPreset?,
     currentAudio: AudioSettings,
     currentEq: EqSettings,
+    tenBandPresets: List<TenBandEqPreset>,
+    currentTenBandPresetId: String?,
     onDismiss: () -> Unit,
     onSave: (SituationPreset) -> Unit,
     onDelete: ((String) -> Unit)? = null
@@ -48,6 +53,7 @@ fun SituationPresetEditorSheet(
     var bass by remember { mutableIntStateOf(initial?.eq?.bass ?: currentEq.bass) }
     var mid by remember { mutableIntStateOf(initial?.eq?.mid ?: currentEq.mid) }
     var treble by remember { mutableIntStateOf(initial?.eq?.treble ?: currentEq.treble) }
+    var linkedTenBandId by remember { mutableStateOf(initial?.tenBandPresetId ?: currentTenBandPresetId) }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -180,6 +186,32 @@ fun SituationPresetEditorSheet(
             OneUiBandCapsuleSlider(label = "중음", value = mid, onPreviewChanged = { mid = it }, onValueCommitted = { mid = it })
             OneUiBandCapsuleSlider(label = "고음", value = treble, onPreviewChanged = { treble = it }, onValueCommitted = { treble = it })
 
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "연동 10밴드 정밀 EQ (스위치 ON 시 자동 적용)",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    item {
+                        FilterChip(
+                            selected = linkedTenBandId == null,
+                            onClick = { linkedTenBandId = null },
+                            label = { Text("연동 안 함") }
+                        )
+                    }
+                    items(tenBandPresets, key = { it.id }) { p10 ->
+                        FilterChip(
+                            selected = linkedTenBandId == p10.id,
+                            onClick = { linkedTenBandId = p10.id },
+                            label = { Text(p10.name, maxLines = 1) }
+                        )
+                    }
+                }
+            }
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -224,7 +256,8 @@ fun SituationPresetEditorSheet(
                                 activeSense = activeSense,
                                 spatial = spatial,
                                 eq = EqSettings(bass, mid, treble).clamped(),
-                                isBuiltIn = initial?.isBuiltIn ?: false
+                                isBuiltIn = initial?.isBuiltIn ?: false,
+                                tenBandPresetId = linkedTenBandId
                             )
                         )
                     }

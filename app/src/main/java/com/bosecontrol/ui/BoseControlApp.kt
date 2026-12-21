@@ -38,6 +38,7 @@ import com.bosecontrol.BuildConfig
 import com.bosecontrol.bmap.diag.PrivacyMasker
 import com.bosecontrol.bmap.preset.EqPreset
 import com.bosecontrol.bmap.preset.SituationPreset
+import com.bosecontrol.bmap.preset.TenBandEqPreset
 import com.bosecontrol.bmap.protocol.EqCurveMath
 import com.bosecontrol.bmap.protocol.EqSettings
 import com.bosecontrol.bmap.protocol.SpatialMode
@@ -78,6 +79,9 @@ fun BoseControlApp(
     var showAddPresetSheet by remember { mutableStateOf(false) }
     var editingEqPreset by remember { mutableStateOf<EqPreset?>(null) }
     var showAddEqSheet by remember { mutableStateOf(false) }
+    var editingTenBandPreset by remember { mutableStateOf<TenBandEqPreset?>(null) }
+    var showAddTenBandSheet by remember { mutableStateOf(false) }
+    var eqPanelMode by remember { mutableStateOf(EqPanelMode.HEADPHONE_3_BAND) }
     var showDevicePickerSheet by remember { mutableStateOf(false) }
     var showUpdateSheet by remember { mutableStateOf(false) }
 
@@ -206,10 +210,28 @@ fun BoseControlApp(
                         ) {
                             SoundEqSection(
                                 state = state,
+                                eqPanelMode = eqPanelMode,
+                                onEqPanelModeChange = { eqPanelMode = it },
                                 onApplyEq = { eq, id -> scope.launch { repository.applyEq(eq, id) } },
                                 onSaveCurrentEq = { showAddEqSheet = true },
                                 onEditEqPreset = { editingEqPreset = it },
-                                onRestoreDefaults = { repository.restoreDefaultEqPresets() }
+                                onRestoreDefaults = { repository.restoreDefaultEqPresets() },
+                                onTenBandEnabledChange = { repository.setTenBandEnabled(it) },
+                                onTenBandAutoPreampChange = { repository.setTenBandAutoPreamp(it) },
+                                onTenBandManualPreampChange = { repository.setTenBandManualPreamp(it) },
+                                onTenBandLimiterChange = { repository.setTenBandLimiterEnabled(it) },
+                                onTenBandBandChanged = { idx, db ->
+                                    repository.setTenBandSettings(state.tenBandSettings.withBand(idx, db), presetId = null)
+                                },
+                                onSelectTenBandPreset = { repository.applyTenBandPreset(it) },
+                                onEditTenBandPreset = { editingTenBandPreset = it },
+                                onSaveNewTenBandPreset = { showAddTenBandSheet = true },
+                                onOverwriteTenBandPreset = { id ->
+                                    repository.overwriteTenBandPresetWithCurrent(id)
+                                    scope.launch { snackbarHostState.showSnackbar("현재 10밴드 곡선으로 덮어쓰기 완료") }
+                                },
+                                onResetTenBandFlat = { repository.resetTenBandToFlat() },
+                                onRestoreTenBandDefaults = { repository.restoreDefaultTenBandPresets() }
                             )
                             DeviceSettingsGroupedSection(
                                 state = state,
@@ -291,10 +313,28 @@ fun BoseControlApp(
                             CompactTab.EQ -> {
                                 SoundEqSection(
                                     state = state,
+                                    eqPanelMode = eqPanelMode,
+                                    onEqPanelModeChange = { eqPanelMode = it },
                                     onApplyEq = { eq, id -> scope.launch { repository.applyEq(eq, id) } },
                                     onSaveCurrentEq = { showAddEqSheet = true },
                                     onEditEqPreset = { editingEqPreset = it },
-                                    onRestoreDefaults = { repository.restoreDefaultEqPresets() }
+                                    onRestoreDefaults = { repository.restoreDefaultEqPresets() },
+                                    onTenBandEnabledChange = { repository.setTenBandEnabled(it) },
+                                    onTenBandAutoPreampChange = { repository.setTenBandAutoPreamp(it) },
+                                    onTenBandManualPreampChange = { repository.setTenBandManualPreamp(it) },
+                                    onTenBandLimiterChange = { repository.setTenBandLimiterEnabled(it) },
+                                    onTenBandBandChanged = { idx, db ->
+                                        repository.setTenBandSettings(state.tenBandSettings.withBand(idx, db), presetId = null)
+                                    },
+                                    onSelectTenBandPreset = { repository.applyTenBandPreset(it) },
+                                    onEditTenBandPreset = { editingTenBandPreset = it },
+                                    onSaveNewTenBandPreset = { showAddTenBandSheet = true },
+                                    onOverwriteTenBandPreset = { id ->
+                                        repository.overwriteTenBandPresetWithCurrent(id)
+                                        scope.launch { snackbarHostState.showSnackbar("현재 10밴드 곡선으로 덮어쓰기 완료") }
+                                    },
+                                    onResetTenBandFlat = { repository.resetTenBandToFlat() },
+                                    onRestoreTenBandDefaults = { repository.restoreDefaultTenBandPresets() }
                                 )
                             }
 
@@ -345,6 +385,8 @@ fun BoseControlApp(
             initial = editingPreset,
             currentAudio = state.audioSettings,
             currentEq = state.eqSettings,
+            tenBandPresets = state.tenBandPresets,
+            currentTenBandPresetId = state.activeTenBandPresetId,
             onDismiss = {
                 showAddPresetSheet = false
                 editingPreset = null
@@ -358,6 +400,28 @@ fun BoseControlApp(
                 { id ->
                     repository.deleteSituationPreset(id)
                     editingPreset = null
+                }
+            }
+        )
+    }
+
+    if (showAddTenBandSheet || editingTenBandPreset != null) {
+        TenBandPresetEditorSheet(
+            initial = editingTenBandPreset,
+            currentSettings = state.tenBandSettings,
+            onDismiss = {
+                showAddTenBandSheet = false
+                editingTenBandPreset = null
+            },
+            onSave = { preset ->
+                repository.upsertTenBandPreset(preset)
+                showAddTenBandSheet = false
+                editingTenBandPreset = null
+            },
+            onDelete = editingTenBandPreset?.let {
+                { id ->
+                    repository.deleteTenBandPreset(id)
+                    editingTenBandPreset = null
                 }
             }
         )
@@ -1127,10 +1191,23 @@ private fun presetIcon(key: String): ImageVector = when (key) {
 @Composable
 private fun SoundEqSection(
     state: HeadphoneUiState,
+    eqPanelMode: EqPanelMode,
+    onEqPanelModeChange: (EqPanelMode) -> Unit,
     onApplyEq: (EqSettings, String?) -> Unit,
     onSaveCurrentEq: () -> Unit,
     onEditEqPreset: (EqPreset) -> Unit,
-    onRestoreDefaults: () -> Unit
+    onRestoreDefaults: () -> Unit,
+    onTenBandEnabledChange: (Boolean) -> Unit,
+    onTenBandAutoPreampChange: (Boolean) -> Unit,
+    onTenBandManualPreampChange: (Float) -> Unit,
+    onTenBandLimiterChange: (Boolean) -> Unit,
+    onTenBandBandChanged: (Int, Float) -> Unit,
+    onSelectTenBandPreset: (TenBandEqPreset) -> Unit,
+    onEditTenBandPreset: (TenBandEqPreset) -> Unit,
+    onSaveNewTenBandPreset: () -> Unit,
+    onOverwriteTenBandPreset: (String) -> Unit,
+    onResetTenBandFlat: () -> Unit,
+    onRestoreTenBandDefaults: () -> Unit
 ) {
     var previewEq by remember(state.eqSettings) { mutableStateOf(state.eqSettings) }
     val selectedPreset = state.eqPresets.firstOrNull {
@@ -1155,31 +1232,66 @@ private fun SoundEqSection(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = selectedPreset?.name ?: "사용자 커스텀 EQ",
+                    text = if (eqPanelMode == EqPanelMode.HEADPHONE_3_BAND) {
+                        selectedPreset?.name ?: "헤드폰 내장 3밴드 (모든 기기 유지)"
+                    } else {
+                        "Android 정밀 10밴드 · ${state.tenBandEngineStatus.shortLabelKo()}"
+                    },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                TextButton(
-                    onClick = onSaveCurrentEq,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text("저장", style = MaterialTheme.typography.labelMedium)
-                }
-                TextButton(
-                    onClick = onRestoreDefaults,
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        "초기화",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            if (eqPanelMode == EqPanelMode.HEADPHONE_3_BAND) {
+                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    TextButton(
+                        onClick = onSaveCurrentEq,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text("저장", style = MaterialTheme.typography.labelMedium)
+                    }
+                    TextButton(
+                        onClick = onRestoreDefaults,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            "초기화",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
             }
         }
 
+        OneUiEqModeSegmentedSwitch(
+            selected = eqPanelMode,
+            tenBandActive = state.tenBandEnabled,
+            onSelect = onEqPanelModeChange
+        )
+
+        if (eqPanelMode == EqPanelMode.PRECISION_10_BAND) {
+            TenBandPrecisionEqPanel(
+                enabled = state.tenBandEnabled,
+                autoPreamp = state.tenBandAutoPreamp,
+                manualPreampDb = state.tenBandManualPreampDb,
+                limiterEnabled = state.tenBandLimiterEnabled,
+                settings = state.tenBandSettings,
+                presets = state.tenBandPresets,
+                activePresetId = state.activeTenBandPresetId,
+                engineStatus = state.tenBandEngineStatus,
+                onEnabledChange = onTenBandEnabledChange,
+                onAutoPreampChange = onTenBandAutoPreampChange,
+                onManualPreampChange = onTenBandManualPreampChange,
+                onLimiterChange = onTenBandLimiterChange,
+                onBandChanged = onTenBandBandChanged,
+                onSelectPreset = onSelectTenBandPreset,
+                onEditPreset = onEditTenBandPreset,
+                onSaveNewPreset = onSaveNewTenBandPreset,
+                onOverwriteActivePreset = onOverwriteTenBandPreset,
+                onResetFlat = onResetTenBandFlat,
+                onRestoreDefaults = onRestoreTenBandDefaults
+            )
+        } else {
         // Live Cubic Bézier Curve Visualizer (156.dp)
         OneUiEqCurveVisualizer(eq = previewEq, height = 156.dp)
 
@@ -1321,6 +1433,7 @@ private fun SoundEqSection(
                 onApplyEq(updated, null)
             }
         )
+        }
     }
 }
 

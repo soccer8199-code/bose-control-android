@@ -3,9 +3,14 @@ package com.bosecontrol.data
 import android.content.Context
 import android.content.SharedPreferences
 import com.bosecontrol.bmap.preset.BuiltInPresets
+import com.bosecontrol.bmap.preset.BuiltInTenBandPresets
 import com.bosecontrol.bmap.preset.EqPreset
 import com.bosecontrol.bmap.preset.PresetStoreCodec
 import com.bosecontrol.bmap.preset.SituationPreset
+import com.bosecontrol.bmap.preset.TenBandEqPreset
+import com.bosecontrol.bmap.preset.TenBandEqSettings
+import com.bosecontrol.bmap.preset.TenBandEqSpec
+import com.bosecontrol.bmap.preset.TenBandPresetCodec
 import com.bosecontrol.bmap.protocol.AudioSettings
 import com.bosecontrol.bmap.protocol.EqSettings
 import com.bosecontrol.bmap.protocol.HeadphoneMode
@@ -135,6 +140,59 @@ class AppPreferences(context: Context) {
         treble = prefs.getInt(KEY_LAST_EQ_TREBLE, 0)
     ).clamped()
 
+    // --- 10-Band Precision EQ (DynamicsProcessing) ---
+
+    fun loadTenBandPresets(): List<TenBandEqPreset> =
+        TenBandPresetCodec.decodePresets(prefs.getString(KEY_TEN_BAND_PRESETS, null))
+
+    fun saveTenBandPresets(presets: List<TenBandEqPreset>) {
+        prefs.edit().putString(KEY_TEN_BAND_PRESETS, TenBandPresetCodec.encodePresets(presets)).apply()
+    }
+
+    fun resetTenBandPresets(): List<TenBandEqPreset> {
+        val defaults = BuiltInTenBandPresets.defaults
+        saveTenBandPresets(defaults)
+        return defaults
+    }
+
+    fun isTenBandEnabled(): Boolean = prefs.getBoolean(KEY_TEN_BAND_ENABLED, false)
+
+    fun setTenBandEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_TEN_BAND_ENABLED, enabled).apply()
+    }
+
+    fun isTenBandAutoPreamp(): Boolean = prefs.getBoolean(KEY_TEN_BAND_AUTO_PREAMP, true)
+
+    fun setTenBandAutoPreamp(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_TEN_BAND_AUTO_PREAMP, enabled).apply()
+    }
+
+    fun getTenBandManualPreampDb(): Float =
+        TenBandEqSpec.clampManualPreamp(prefs.getFloat(KEY_TEN_BAND_MANUAL_PREAMP, 0f))
+
+    fun setTenBandManualPreampDb(db: Float) {
+        prefs.edit().putFloat(KEY_TEN_BAND_MANUAL_PREAMP, TenBandEqSpec.clampManualPreamp(db)).apply()
+    }
+
+    fun isTenBandLimiterEnabled(): Boolean = prefs.getBoolean(KEY_TEN_BAND_LIMITER, true)
+
+    fun setTenBandLimiterEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_TEN_BAND_LIMITER, enabled).apply()
+    }
+
+    fun getTenBandActivePresetId(): String? = prefs.getString(KEY_TEN_BAND_ACTIVE_PRESET, BuiltInTenBandPresets.ID_FLAT)
+
+    fun setTenBandActivePresetId(presetId: String?) {
+        prefs.edit().putString(KEY_TEN_BAND_ACTIVE_PRESET, presetId).apply()
+    }
+
+    fun loadTenBandGains(): TenBandEqSettings =
+        TenBandPresetCodec.decodeGains(prefs.getString(KEY_TEN_BAND_GAINS, null))
+
+    fun saveTenBandGains(settings: TenBandEqSettings) {
+        prefs.edit().putString(KEY_TEN_BAND_GAINS, TenBandPresetCodec.encodeGains(settings)).apply()
+    }
+
     companion object {
         private const val PREFS_NAME = "bose_control_prefs"
         private const val KEY_SITUATION_PRESETS = "situation_presets_json"
@@ -159,5 +217,13 @@ class AppPreferences(context: Context) {
         private const val KEY_LAST_EQ_BASS = "last_eq_bass"
         private const val KEY_LAST_EQ_MID = "last_eq_mid"
         private const val KEY_LAST_EQ_TREBLE = "last_eq_treble"
+
+        private const val KEY_TEN_BAND_PRESETS = "ten_band_presets_json"
+        private const val KEY_TEN_BAND_ENABLED = "ten_band_enabled"
+        private const val KEY_TEN_BAND_AUTO_PREAMP = "ten_band_auto_preamp"
+        private const val KEY_TEN_BAND_MANUAL_PREAMP = "ten_band_manual_preamp"
+        private const val KEY_TEN_BAND_LIMITER = "ten_band_limiter"
+        private const val KEY_TEN_BAND_ACTIVE_PRESET = "ten_band_active_preset"
+        private const val KEY_TEN_BAND_GAINS = "ten_band_gains_json"
     }
 }

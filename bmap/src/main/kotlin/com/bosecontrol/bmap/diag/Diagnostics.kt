@@ -83,6 +83,16 @@ data class BondedDeviceSummary(
     val isBoseCandidate: Boolean
 )
 
+data class TenBandEqDiagnostic(
+    val apiSupported: Boolean,
+    val enabled: Boolean,
+    val activePresetName: String?,
+    val autoPreampEnabled: Boolean,
+    val effectivePreampDb: Float,
+    val limiterEnabled: Boolean,
+    val engineStatus: String
+)
+
 data class DiagnosticReport(
     val generatedAtIso: String,
     val appVersionName: String,
@@ -99,7 +109,8 @@ data class DiagnosticReport(
     val activeTransport: TransportKind,
     val connectionTraces: List<ConnectionAttemptTrace>,
     val probeResults: List<ProbeResult>,
-    val notes: List<String> = emptyList()
+    val notes: List<String> = emptyList(),
+    val tenBandEqDiag: TenBandEqDiagnostic? = null
 )
 
 object DiagnosticFormatter {
@@ -151,6 +162,15 @@ object DiagnosticFormatter {
                 sb.appendLine("    RX: ${maskedResp ?: "(none)"}")
                 sb.appendLine("    Parsed: $maskedSummary")
             }
+        }
+
+        report.tenBandEqDiag?.let { eq10 ->
+            sb.appendLine()
+            sb.appendLine("--- Android 10-Band EQ Engine ---")
+            sb.appendLine("  API Supported (28+): ${eq10.apiSupported} (API ${report.apiLevel})")
+            sb.appendLine("  Enabled: ${eq10.enabled} | Preset: ${eq10.activePresetName ?: "Custom"}")
+            sb.appendLine("  AutoPreamp: ${eq10.autoPreampEnabled} | EffectivePreamp: ${"%.1f".format(java.util.Locale.US, eq10.effectivePreampDb)} dB | Limiter: ${eq10.limiterEnabled}")
+            sb.appendLine("  DynamicsProcessing Status: ${eq10.engineStatus}")
         }
 
         if (report.notes.isNotEmpty()) {

@@ -5,12 +5,19 @@ import android.bluetooth.BluetoothDevice
 import android.content.Context
 import android.os.Build
 import com.bosecontrol.BuildConfig
+import com.bosecontrol.audio.EqEngineStatus
+import com.bosecontrol.audio.TenBandEqEngine
 import com.bosecontrol.bluetooth.DualTransportManager
 import com.bosecontrol.bmap.diag.DiagnosticFormatter
 import com.bosecontrol.bmap.diag.DiagnosticReport
+import com.bosecontrol.bmap.diag.TenBandEqDiagnostic
 import com.bosecontrol.bmap.preset.EqPreset
 import com.bosecontrol.bmap.preset.PresetStoreCodec
 import com.bosecontrol.bmap.preset.SituationPreset
+import com.bosecontrol.bmap.preset.TenBandEqPreset
+import com.bosecontrol.bmap.preset.TenBandEqSettings
+import com.bosecontrol.bmap.preset.TenBandEqSpec
+import com.bosecontrol.bmap.preset.TenBandPresetCodec
 import com.bosecontrol.bmap.protocol.*
 import com.bosecontrol.bmap.transport.*
 import com.bosecontrol.bmap.widget.AncBarLogic
@@ -60,13 +67,23 @@ data class HeadphoneUiState(
     val warningNotice: String? = null,
     val lastDiagnosticReport: String? = null,
     val isRunningDiagnostics: Boolean = false,
-    val runtimeNotes: List<String> = emptyList()
+    val runtimeNotes: List<String> = emptyList(),
+    // 10-Band Precision EQ (Android DynamicsProcessing)
+    val tenBandEnabled: Boolean = false,
+    val tenBandAutoPreamp: Boolean = true,
+    val tenBandManualPreampDb: Float = 0f,
+    val tenBandLimiterEnabled: Boolean = true,
+    val tenBandSettings: TenBandEqSettings = TenBandEqSettings.FLAT,
+    val tenBandPresets: List<TenBandEqPreset> = emptyList(),
+    val activeTenBandPresetId: String? = null,
+    val tenBandEngineStatus: EqEngineStatus = EqEngineStatus.Disabled
 )
 
 class BoseControllerRepository private constructor(private val appContext: Context) {
 
     val prefs = AppPreferences(appContext)
     val transportManager = DualTransportManager(appContext)
+    private val tenBandEngine = TenBandEqEngine()
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val opMutex = Mutex()
@@ -83,11 +100,28 @@ class BoseControllerRepository private constructor(private val appContext: Conte
     private val _state = MutableStateFlow(buildInitialState())
     val state: StateFlow<HeadphoneUiState> = _state.asStateFlow()
 
+    init {
+        // Restore active 10-band DynamicsProcessing DSP session if previously enabled
+        val initS = _state.value
+        if (initS.tenBandEnabled) {
+            val status = tenBandEngine.apply(
+                enabled = true,
+                settings = initS.tenBandSettings,
+                autoPreampEnabled = initS.tenBandAutoPreamp,
+                manualPreampDb = initS.tenBandManualPreampDb,
+                limiterEnabled = initS.tenBandLimiterEnabled
+            )
+            _state.update { it.copy(tenBandEngineStatus = status) }
+        }
+    }
+
     private fun buildInitialState(): HeadphoneUiState {
         val cached = prefs.loadCachedState()
         val presets = prefs.loadSituationPresets()
         val eqPresets = prefs.loadEqPresets()
         val lastEq = prefs.loadLastEq()
+        val tenBandPresets = prefs.loadTenBandPresets()
+        val tenBandGains = prefs.loadTenBandGains()
         return HeadphoneUiState(
             connected = false,
             transportKind = cached.transportKind,
@@ -108,7 +142,15 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             situationPresets = presets,
             eqPresets = eqPresets,
             activePresetId = cached.activePresetId,
-            statusMessage = cached.statusBadge
+            statusMessage = cached.statusBadge,
+            tenBandEnabled = prefs.isTenBandEnabled(),
+            tenBandAutoPreamp = prefs.isTenBandAutoPreamp(),
+            tenBandManualPreampDb = prefs.getTenBandManualPreampDb(),
+            tenBandLimiterEnabled = prefs.isTenBandLimiterEnabled(),
+            tenBandSettings = tenBandGains,
+            tenBandPresets = tenBandPresets,
+            activeTenBandPresetId = prefs.getTenBandActivePresetId(),
+            tenBandEngineStatus = tenBandEngine.status.value
         )
     }
 
@@ -393,6 +435,18 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             val eqRes = client.setEq(preset.eq)
             val finalEq = eqRes.getOrElse { preset.eq }
 
+            // If 10-Band Precision EQ master switch is ON and situation preset has a linked 10-band preset, apply it too
+            val linkedTenBandId = preset.tenBandPresetId
+            val currentTenBandOn = _state.value.tenBandEnabled
+            var appliedTenBandName: String? = null
+            if (currentTenBandOn && !linkedTenBandId.isNullOrBlank()) {
+                val targetTenBand = _state.value.tenBandPresets.firstOrNull { it.id == linkedTenBandId }
+                if (targetTenBand != null) {
+                    applyTenBandPreset(targetTenBand)
+                    appliedTenBandName = targetTenBand.name
+                }
+            }
+
             _state.update { cur ->
                 cur.copy(
                     isBusy = false,
@@ -401,7 +455,11 @@ class BoseControllerRepository private constructor(private val appContext: Conte
                     eqSettings = finalEq,
                     activePresetId = preset.id,
                     activeEqPresetId = null,
-                    statusMessage = "${preset.name} 적용 완료",
+                    statusMessage = if (appliedTenBandName != null) {
+                        "${preset.name} 적용 (+10밴드 $appliedTenBandName)"
+                    } else {
+                        "${preset.name} 적용 완료"
+                    },
                     warningNotice = warningNotice
                 )
             }
@@ -641,6 +699,142 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         _state.update { it.copy(eqPresets = defaults, statusMessage = "EQ 프리셋 기본값 복원됨") }
     }
 
+    // --- 10-Band Precision EQ Controls & CRUD ---
+
+    private fun pushTenBandToEngine(
+        enabled: Boolean = _state.value.tenBandEnabled,
+        settings: TenBandEqSettings = _state.value.tenBandSettings,
+        autoPreamp: Boolean = _state.value.tenBandAutoPreamp,
+        manualPreamp: Float = _state.value.tenBandManualPreampDb,
+        limiter: Boolean = _state.value.tenBandLimiterEnabled
+    ): EqEngineStatus {
+        val status = tenBandEngine.apply(
+            enabled = enabled,
+            settings = settings,
+            autoPreampEnabled = autoPreamp,
+            manualPreampDb = manualPreamp,
+            limiterEnabled = limiter
+        )
+        if (status is EqEngineStatus.AttachFailed) {
+            appendRuntimeNote("10-Band DynamicsProcessing attach failed: ${status.reason}")
+        }
+        return status
+    }
+
+    fun setTenBandEnabled(enabled: Boolean) {
+        prefs.setTenBandEnabled(enabled)
+        val status = pushTenBandToEngine(enabled = enabled)
+        _state.update {
+            it.copy(
+                tenBandEnabled = enabled,
+                tenBandEngineStatus = status,
+                statusMessage = "10밴드 정밀 EQ: ${status.shortLabelKo()}"
+            )
+        }
+    }
+
+    fun setTenBandAutoPreamp(enabled: Boolean) {
+        prefs.setTenBandAutoPreamp(enabled)
+        val status = pushTenBandToEngine(autoPreamp = enabled)
+        _state.update { it.copy(tenBandAutoPreamp = enabled, tenBandEngineStatus = status) }
+    }
+
+    fun setTenBandManualPreamp(db: Float) {
+        val clamped = TenBandEqSpec.clampManualPreamp(db)
+        prefs.setTenBandManualPreampDb(clamped)
+        val status = pushTenBandToEngine(manualPreamp = clamped)
+        _state.update { it.copy(tenBandManualPreampDb = clamped, tenBandEngineStatus = status) }
+    }
+
+    fun setTenBandLimiterEnabled(enabled: Boolean) {
+        prefs.setTenBandLimiterEnabled(enabled)
+        val status = pushTenBandToEngine(limiter = enabled)
+        _state.update { it.copy(tenBandLimiterEnabled = enabled, tenBandEngineStatus = status) }
+    }
+
+    fun setTenBandSettings(settings: TenBandEqSettings, presetId: String? = null) {
+        val norm = settings.normalized()
+        prefs.saveTenBandGains(norm)
+        prefs.setTenBandActivePresetId(presetId)
+        val status = pushTenBandToEngine(settings = norm)
+        _state.update {
+            it.copy(
+                tenBandSettings = norm,
+                activeTenBandPresetId = presetId,
+                tenBandEngineStatus = status
+            )
+        }
+    }
+
+    fun applyTenBandPreset(preset: TenBandEqPreset) {
+        val norm = preset.settings.normalized()
+        prefs.saveTenBandGains(norm)
+        prefs.setTenBandActivePresetId(preset.id)
+        val status = pushTenBandToEngine(settings = norm)
+        _state.update {
+            it.copy(
+                tenBandSettings = norm,
+                activeTenBandPresetId = preset.id,
+                tenBandEngineStatus = status,
+                statusMessage = "10밴드 EQ: ${preset.name}"
+            )
+        }
+    }
+
+    fun resetTenBandToFlat() {
+        val flatPreset = _state.value.tenBandPresets.firstOrNull { it.id == "eq10_flat" }
+        setTenBandSettings(TenBandEqSettings.FLAT, presetId = flatPreset?.id)
+        _state.update { it.copy(statusMessage = "10밴드 EQ 플랫 초기화") }
+    }
+
+    fun upsertTenBandPreset(preset: TenBandEqPreset) {
+        val updated = TenBandPresetCodec.upsertPreset(_state.value.tenBandPresets, preset)
+        prefs.saveTenBandPresets(updated)
+        prefs.saveTenBandGains(preset.settings.normalized())
+        prefs.setTenBandActivePresetId(preset.id)
+        val status = pushTenBandToEngine(settings = preset.settings.normalized())
+        _state.update {
+            it.copy(
+                tenBandPresets = updated,
+                tenBandSettings = preset.settings.normalized(),
+                activeTenBandPresetId = preset.id,
+                tenBandEngineStatus = status,
+                statusMessage = "10밴드 프리셋 저장: ${preset.name}"
+            )
+        }
+    }
+
+    fun overwriteTenBandPresetWithCurrent(presetId: String) {
+        val curSettings = _state.value.tenBandSettings
+        val updated = TenBandPresetCodec.overwriteWithCurrent(_state.value.tenBandPresets, presetId, curSettings)
+        prefs.saveTenBandPresets(updated)
+        val name = updated.firstOrNull { it.id == presetId }?.name ?: presetId
+        _state.update {
+            it.copy(
+                tenBandPresets = updated,
+                activeTenBandPresetId = presetId,
+                statusMessage = "현재 10밴드 설정으로 '$name' 덮어쓰기 완료"
+            )
+        }
+    }
+
+    fun deleteTenBandPreset(presetId: String) {
+        val updated = TenBandPresetCodec.deletePreset(_state.value.tenBandPresets, presetId)
+        prefs.saveTenBandPresets(updated)
+        _state.update { cur ->
+            cur.copy(
+                tenBandPresets = updated,
+                activeTenBandPresetId = if (cur.activeTenBandPresetId == presetId) null else cur.activeTenBandPresetId,
+                statusMessage = "10밴드 프리셋 삭제됨"
+            )
+        }
+    }
+
+    fun restoreDefaultTenBandPresets() {
+        val defaults = prefs.resetTenBandPresets()
+        _state.update { it.copy(tenBandPresets = defaults, statusMessage = "10밴드 EQ 프리셋 기본값 복원됨") }
+    }
+
     // --- 1-Tap Diagnostics Logger ---
 
     @SuppressLint("MissingPermission")
@@ -662,6 +856,22 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             emptyList()
         }
 
+        val curState = _state.value
+        val activeTenBandName = curState.tenBandPresets
+            .firstOrNull { it.id == curState.activeTenBandPresetId }?.name
+        val tenBandDiag = TenBandEqDiagnostic(
+            apiSupported = tenBandEngine.isApiSupported,
+            enabled = curState.tenBandEnabled,
+            activePresetName = activeTenBandName,
+            autoPreampEnabled = curState.tenBandAutoPreamp,
+            effectivePreampDb = curState.tenBandSettings.effectivePreampDb(
+                curState.tenBandAutoPreamp,
+                curState.tenBandManualPreampDb
+            ),
+            limiterEnabled = curState.tenBandLimiterEnabled,
+            engineStatus = curState.tenBandEngineStatus.diagnosticSummary()
+        )
+
         val report = DiagnosticReport(
             generatedAtIso = isoFormatter.format(Date()),
             appVersionName = BuildConfig.VERSION_NAME,
@@ -678,7 +888,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             activeTransport = activeTransport?.kind ?: TransportKind.NONE,
             connectionTraces = lastConnectionTraces,
             probeResults = probes,
-            notes = _state.value.runtimeNotes + listOfNotNull(connectRes.exceptionOrNull()?.message)
+            notes = _state.value.runtimeNotes + listOfNotNull(connectRes.exceptionOrNull()?.message),
+            tenBandEqDiag = tenBandDiag
         )
 
         val formatted = DiagnosticFormatter.formatMasked(report)

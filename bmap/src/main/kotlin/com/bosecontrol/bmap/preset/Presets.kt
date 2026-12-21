@@ -19,7 +19,8 @@ data class SituationPreset(
     val activeSense: Boolean,
     val spatial: SpatialMode,
     val eq: EqSettings,
-    val isBuiltIn: Boolean = true
+    val isBuiltIn: Boolean = true,
+    val tenBandPresetId: String? = null
 ) {
     fun toAudioSettings(): AudioSettings = AudioSettings(
         cncLevel = ancLevel.coerceIn(0, 10),
@@ -67,7 +68,8 @@ object BuiltInPresets {
             activeSense = false,
             spatial = SpatialMode.OFF,
             eq = EqSettings(bass = -2, mid = 0, treble = 1),
-            isBuiltIn = true
+            isBuiltIn = true,
+            tenBandPresetId = BuiltInTenBandPresets.ID_BUS_RUMBLE
         ),
         SituationPreset(
             id = ID_FOCUS,
@@ -81,7 +83,8 @@ object BuiltInPresets {
             activeSense = false,
             spatial = SpatialMode.OFF,
             eq = EqSettings(bass = 0, mid = 0, treble = 0),
-            isBuiltIn = true
+            isBuiltIn = true,
+            tenBandPresetId = BuiltInTenBandPresets.ID_HARMAN
         ),
         SituationPreset(
             id = ID_CINEMA,
@@ -95,7 +98,8 @@ object BuiltInPresets {
             activeSense = false,
             spatial = SpatialMode.STILL,
             eq = EqSettings(bass = 1, mid = 0, treble = 1),
-            isBuiltIn = true
+            isBuiltIn = true,
+            tenBandPresetId = BuiltInTenBandPresets.ID_CINEMA
         ),
         SituationPreset(
             id = ID_WALK_SUBWAY,
@@ -109,7 +113,8 @@ object BuiltInPresets {
             activeSense = false,
             spatial = SpatialMode.MOTION,
             eq = EqSettings(bass = 1, mid = 0, treble = 0),
-            isBuiltIn = true
+            isBuiltIn = true,
+            tenBandPresetId = BuiltInTenBandPresets.ID_PUNCH
         ),
         SituationPreset(
             id = ID_CAFE,
@@ -123,7 +128,8 @@ object BuiltInPresets {
             activeSense = false,
             spatial = SpatialMode.OFF,
             eq = EqSettings(bass = 0, mid = 1, treble = 0),
-            isBuiltIn = true
+            isBuiltIn = true,
+            tenBandPresetId = BuiltInTenBandPresets.ID_VOCAL
         ),
         SituationPreset(
             id = ID_AWARE,
@@ -137,7 +143,8 @@ object BuiltInPresets {
             activeSense = true,
             spatial = SpatialMode.OFF,
             eq = EqSettings(bass = 0, mid = 0, treble = 0),
-            isBuiltIn = true
+            isBuiltIn = true,
+            tenBandPresetId = BuiltInTenBandPresets.ID_FLAT
         )
     )
 
@@ -217,6 +224,9 @@ object PresetStoreCodec {
             obj.put("eqMid", p.eq.mid)
             obj.put("eqTreble", p.eq.treble)
             obj.put("isBuiltIn", p.isBuiltIn)
+            if (p.tenBandPresetId != null) {
+                obj.put("tenBandPresetId", p.tenBandPresetId)
+            }
             arr.put(obj)
         }
         return arr.toString()
@@ -252,7 +262,12 @@ object PresetStoreCodec {
                             mid = obj.optInt("eqMid", 0),
                             treble = obj.optInt("eqTreble", 0)
                         ).clamped(),
-                        isBuiltIn = obj.optBoolean("isBuiltIn", false)
+                        isBuiltIn = obj.optBoolean("isBuiltIn", false),
+                        tenBandPresetId = if (obj.has("tenBandPresetId") && !obj.isNull("tenBandPresetId")) {
+                            obj.optString("tenBandPresetId", "").takeIf { it.isNotBlank() }
+                        } else {
+                            null
+                        }
                     )
                 )
             }
@@ -325,7 +340,9 @@ object PresetStoreCodec {
         presetId: String,
         audioSettings: AudioSettings,
         eq: EqSettings,
-        modeHint: HeadphoneMode
+        modeHint: HeadphoneMode,
+        tenBandPresetId: String? = null,
+        updateTenBandLink: Boolean = false
     ): List<SituationPreset> {
         return current.map { p ->
             if (p.id == presetId) {
@@ -335,7 +352,8 @@ object PresetStoreCodec {
                     activeSense = audioSettings.autoCnc,
                     spatial = audioSettings.spatial,
                     eq = eq.clamped(),
-                    modeHint = modeHint
+                    modeHint = modeHint,
+                    tenBandPresetId = if (updateTenBandLink) tenBandPresetId else p.tenBandPresetId
                 )
             } else p
         }
