@@ -21,6 +21,7 @@ import com.bosecontrol.bmap.preset.TenBandEqSettings
 import com.bosecontrol.bmap.preset.TenBandEqSpec
 import com.bosecontrol.bmap.preset.TenBandPresetCodec
 import com.bosecontrol.bmap.protocol.*
+import com.bosecontrol.bmap.theme.ThemeMode
 import com.bosecontrol.bmap.transport.*
 import com.bosecontrol.bmap.widget.AncBarLogic
 import com.bosecontrol.widget.BoseWidgetUpdater
@@ -75,7 +76,9 @@ data class HeadphoneUiState(
     val activePresetId: String? = null,
     val activeEqPresetId: String? = null,
     val statusMessage: String? = null,
+    val errorMessage: String? = null,
     val warningNotice: String? = null,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val lastDiagnosticReport: String? = null,
     val isRunningDiagnostics: Boolean = false,
     val runtimeNotes: List<String> = emptyList(),
@@ -135,6 +138,7 @@ class BoseControllerRepository private constructor(private val appContext: Conte
     init {
         // Hydrate SharedPreferences JSON & restore DynamicsProcessing asynchronously off the main thread
         scope.launch {
+            prefs.migrateBuiltInCopyV061IfNeeded()
             val presets = prefs.loadSituationPresets()
             val eqPresets = prefs.loadEqPresets()
             val tenBandPresets = prefs.loadTenBandPresets()
@@ -219,6 +223,7 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             eqSettings = lastEq,
             activePresetId = cached.activePresetId,
             statusMessage = cached.statusBadge,
+            themeMode = prefs.getThemeMode(),
             tenBandEngineStatus = tenBandEngine.status.value
         )
     }
@@ -261,8 +266,14 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         }
     }
 
+    fun setThemeMode(mode: ThemeMode) {
+        if (_state.value.themeMode == mode) return
+        _state.update { it.copy(themeMode = mode) }
+        scope.launch { prefs.setThemeMode(mode) }
+    }
+
     fun setLinkPolicy(policy: LinkPolicy) {
-        _state.update { it.copy(linkPolicy = policy, statusMessage = "연결 방식: ${policy.labelKo}") }
+        _state.update { it.copy(linkPolicy = policy, errorMessage = null) }
         scope.launch { prefs.setLinkPolicy(policy) }
     }
 
@@ -285,9 +296,9 @@ class BoseControllerRepository private constructor(private val appContext: Conte
                 resolvedProfile = targetProfile,
                 capabilities = targetCaps,
                 statusMessage = if (normalized == null) {
-                    "기기 프로필: 자동 감지 (${targetProfile.shortBadge})"
+                    "기기 모델: 자동"
                 } else {
-                    "기기 프로필 수동 지정: ${targetProfile.shortBadge}"
+                    "기기 모델: ${targetProfile.shortBadge}"
                 }
             )
         }
@@ -380,13 +391,13 @@ class BoseControllerRepository private constructor(private val appContext: Conte
 
         val target: BluetoothDevice = transportManager.findTargetDevice(prefs.getSelectedDeviceMac())
             ?: run {
-                val msg = "페어링된 Bose 헤드폰을 찾지 못했습니다. 블루투스 설정에서 페어링 후 기기를 선택하세요."
-                _state.update { it.copy(connected = false, isConnecting = false, statusMessage = msg) }
+                val msg = "연결할 Bose 기기가 없어요. 블루투스 설정에서 먼저 연결해 주세요."
+                _state.update { it.copy(connected = false, isConnecting = false, statusMessage = msg, errorMessage = msg) }
                 syncCachedStateAndWidgetsAsync(badgeOverride = "기기 없음")
                 return@withLock Result.failure(IllegalStateException(msg))
             }
 
-        val targetName = runCatching { target.name }.getOrNull().orEmpty().ifBlank { "Bose Device" }
+        val targetName = runCatching { target.name }.getOrNull().orEmpty().ifBlank { "Bose 기기" }
         val manualProfileId = prefs.getManualProfileId()
         val hintProfile = DeviceProfileResolver.resolveHint(
             deviceName = targetName,
@@ -400,7 +411,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
                 resolvedProfile = hintProfile,
                 capabilities = hintProfile.defaultCapabilities,
                 manualProfileOverrideId = manualProfileId,
-                statusMessage = "연결 중 (${hintProfile.shortBadge})..."
+                statusMessage = "연결 중...",
+                errorMessage = null
             )
         }
         prefs.setSelectedDeviceMac(target.address)
@@ -415,13 +427,14 @@ class BoseControllerRepository private constructor(private val appContext: Conte
 
         val transport = outcome.transport
         if (transport == null) {
-            val errMsg = outcome.errorMessage ?: "연결 실패"
+            val errMsg = outcome.errorMessage ?: "기기에 연결하지 못했어요."
             _state.update {
                 it.copy(
                     connected = false,
                     isConnecting = false,
                     transportKind = TransportKind.NONE,
-                    statusMessage = errMsg
+                    statusMessage = errMsg,
+                    errorMessage = errMsg
                 )
             }
             syncCachedStateAndWidgetsAsync(busy = false, badgeOverride = "연결 실패")
@@ -452,7 +465,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
                     deviceName = targetName,
                     resolvedProfile = resolvedProf,
                     capabilities = resolvedCaps,
-                    statusMessage = "${resolvedProf.shortBadge} · ${transport.kind.label} 연결됨"
+                    statusMessage = "연결됨",
+                    errorMessage = null
                 )
             }
         }
@@ -513,7 +527,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
                 cncAncEnabled = probe.cncState?.ancEnabled ?: cur.cncAncEnabled,
                 cncSteps = probe.cncState?.steps ?: cur.cncSteps,
                 eqSettings = probe.eqSettings ?: cur.eqSettings,
-                statusMessage = "${probe.profile.shortBadge} · ${transportKind.label} 연결됨"
+                statusMessage = "연결됨",
+                errorMessage = null
             )
         }
     }
@@ -643,7 +658,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
                 connected = false,
                 isConnecting = false,
                 transportKind = TransportKind.NONE,
-                statusMessage = "연결 해제됨"
+                statusMessage = "연결 안 됨",
+                errorMessage = null
             )
         }
         syncCachedStateAndWidgetsAsync(badgeOverride = "미연결")
@@ -696,13 +712,16 @@ class BoseControllerRepository private constructor(private val appContext: Conte
                     sidetone = snap.sidetone,
                     pairedDevices = snap.pairedDevices,
                     activeSource = snap.activeSource,
-                    statusMessage = "상태 동기화 완료"
+                    statusMessage = "연결됨",
+                    errorMessage = null
                 )
             }
-            syncCachedStateAndWidgetsAsync(busy = false, badgeOverride = "동기화 완료")
+            syncCachedStateAndWidgetsAsync(busy = false, badgeOverride = "연결됨")
             Result.success(Unit)
         } catch (e: Exception) {
-            _state.update { it.copy(isBusy = false, statusMessage = "새로고침 오류: ${e.message}") }
+            appendRuntimeNote("refreshStatus failed: ${e.message}")
+            val friendly = "상태를 불러오지 못했어요. 다시 시도해 주세요."
+            _state.update { it.copy(isBusy = false, statusMessage = friendly, errorMessage = friendly) }
             syncCachedStateAndWidgetsAsync(busy = false, badgeOverride = "오류")
             Result.failure(e)
         }
@@ -751,8 +770,7 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         controlCoalescer.submit(Unit) {
             val res = executeSituationPresetBmap(preset, prev)
             if (res.isFailure) {
-                val msg = res.exceptionOrNull()?.message ?: "전송 실패"
-                onFailure(msg)
+                onFailure("설정을 적용하지 못했어요. 기기 연결을 확인해 주세요.")
             }
         }
     }
@@ -779,15 +797,16 @@ class BoseControllerRepository private constructor(private val appContext: Conte
                 cncAncEnabled = true,
                 currentMode = if (clamped == 0) HeadphoneMode.AWARE else HeadphoneMode.CUSTOM,
                 activePresetId = null,
-                statusMessage = AncBarLogic.formatAncBadge(clamped)
+                statusMessage = AncBarLogic.formatAncBadge(clamped),
+                errorMessage = null
             )
         }
-        syncCachedStateAndWidgetsAsync(busy = false, badgeOverride = "ANC $clamped")
+        syncCachedStateAndWidgetsAsync(busy = false, badgeOverride = "노캔 $clamped")
 
         controlCoalescer.submit(Unit, debounceMs = debounceMs) {
             val res = executeAncLevelBmap(clamped, targetAudio, prev)
             if (res.isFailure) {
-                onFailure(res.exceptionOrNull()?.message ?: "ANC 조절 실패")
+                onFailure("노이즈 캔슬링을 조절하지 못했어요.")
             }
         }
     }
@@ -804,15 +823,16 @@ class BoseControllerRepository private constructor(private val appContext: Conte
                     ancToggle = mode != AnrMode.OFF
                 ),
                 activePresetId = null,
-                statusMessage = "ANR: ${mode.displayNameKo}"
+                statusMessage = "노이즈 캔슬링: ${mode.displayNameKo}",
+                errorMessage = null
             )
         }
-        syncCachedStateAndWidgetsAsync(busy = false, badgeOverride = "ANR ${mode.shortLabelKo}")
+        syncCachedStateAndWidgetsAsync(busy = false, badgeOverride = "노캔 ${mode.shortLabelKo}")
 
         controlCoalescer.submit(Unit) {
             val res = executeAnrModeBmap(mode, prev)
             if (res.isFailure) {
-                onFailure(res.exceptionOrNull()?.message ?: "ANR 변경 실패")
+                onFailure("노이즈 캔슬링을 변경하지 못했어요.")
             }
         }
     }
@@ -825,15 +845,17 @@ class BoseControllerRepository private constructor(private val appContext: Conte
                 cncAncEnabled = enabled,
                 audioSettings = cur.audioSettings.copy(ancToggle = enabled),
                 activePresetId = null,
-                statusMessage = if (enabled) "ANC 켜짐 ($level)" else "ANC 꺼짐"
+                statusMessage = if (enabled) "노이즈 캔슬링 켜짐 ($level)" else "노이즈 캔슬링 꺼짐",
+                errorMessage = null
             )
         }
-        syncCachedStateAndWidgetsAsync(busy = false, badgeOverride = if (enabled) "ANC $level" else "ANC OFF")
+        syncCachedStateAndWidgetsAsync(busy = false, badgeOverride = if (enabled) "노캔 $level" else "노캔 꺼짐")
 
         controlCoalescer.submit(Unit) {
             val client = ensureConnected(fetchSnapshotImmediately = false).getOrElse {
-                rollbackAudio(prev, it.message ?: "연결 실패")
-                onFailure(it.message ?: "연결 실패")
+                val msg = it.message ?: "기기에 연결하지 못했어요."
+                rollbackAudio(prev, msg)
+                onFailure(msg)
                 return@submit
             }
             try {
@@ -843,14 +865,17 @@ class BoseControllerRepository private constructor(private val appContext: Conte
                     cur.copy(
                         cncAncEnabled = cnc.ancEnabled,
                         audioSettings = cur.audioSettings.copy(cncLevel = cnc.ancLevel, ancToggle = cnc.ancEnabled),
-                        statusMessage = if (cnc.ancEnabled) "ANC 켜짐 (${cnc.ancLevel})" else "ANC 꺼짐"
+                        statusMessage = if (cnc.ancEnabled) "노이즈 캔슬링 켜짐 (${cnc.ancLevel})" else "노이즈 캔슬링 꺼짐",
+                        errorMessage = null
                     )
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                rollbackAudio(prev, "ANC 토글 실패: ${e.message}")
-                onFailure(e.message ?: "ANC 토글 실패")
+                appendRuntimeNote("submitAncToggle failed: ${e.message}")
+                val friendly = "설정을 적용하지 못했어요. 다시 시도해 주세요."
+                rollbackAudio(prev, friendly)
+                onFailure(friendly)
             }
         }
     }
@@ -863,14 +888,15 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             cur.copy(
                 audioSettings = targetAudio,
                 activePresetId = null,
-                statusMessage = "몰입 오디오: ${spatial.displayNameKo}"
+                statusMessage = "공간 음향: ${spatial.displayNameKo}",
+                errorMessage = null
             )
         }
-        syncCachedStateAndWidgetsAsync(busy = false, badgeOverride = "몰입 ${spatial.shortLabelKo}")
+        syncCachedStateAndWidgetsAsync(busy = false, badgeOverride = "공간 ${spatial.widgetShortLabelKo}")
 
         controlCoalescer.submit(Unit) {
-            val res = executeAudioSettingsBmap(targetAudio, prev, "몰입 오디오: ${spatial.displayNameKo}")
-            if (res.isFailure) onFailure(res.exceptionOrNull()?.message ?: "몰입 모드 실패")
+            val res = executeAudioSettingsBmap(targetAudio, prev, "공간 음향: ${spatial.displayNameKo}")
+            if (res.isFailure) onFailure("공간 음향을 변경하지 못했어요.")
         }
     }
 
@@ -882,14 +908,15 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             cur.copy(
                 audioSettings = targetAudio,
                 activePresetId = null,
-                statusMessage = "바람 차단: ${if (enabled) "ON" else "OFF"}"
+                statusMessage = "바람 소리 줄이기: ${if (enabled) "켜짐" else "꺼짐"}",
+                errorMessage = null
             )
         }
-        syncCachedStateAndWidgetsAsync(busy = false, badgeOverride = if (enabled) "바람 ON" else "바람 OFF")
+        syncCachedStateAndWidgetsAsync(busy = false, badgeOverride = if (enabled) "바람 차단" else "바람 꺼짐")
 
         controlCoalescer.submit(Unit) {
-            val res = executeAudioSettingsBmap(targetAudio, prev, "바람 차단: ${if (enabled) "ON" else "OFF"}")
-            if (res.isFailure) onFailure(res.exceptionOrNull()?.message ?: "바람 차단 실패")
+            val res = executeAudioSettingsBmap(targetAudio, prev, "바람 소리 줄이기: ${if (enabled) "켜짐" else "꺼짐"}")
+            if (res.isFailure) onFailure("바람 소리 줄이기를 변경하지 못했어요.")
         }
     }
 
@@ -903,15 +930,18 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             cur.copy(
                 audioSettings = targetAudio,
                 currentMode = if (enabled) HeadphoneMode.AWARE else cur.currentMode,
-                activePresetId = null
+                activePresetId = null,
+                errorMessage = null
             )
         }
 
         controlCoalescer.submit(Unit) {
             val res = toggleActiveSense(enabled)
             if (res.isFailure) {
-                rollbackAudio(prev, "ActiveSense 오류: ${res.exceptionOrNull()?.message}")
-                onFailure(res.exceptionOrNull()?.message ?: "ActiveSense 오류")
+                appendRuntimeNote("submitActiveSense failed: ${res.exceptionOrNull()?.message}")
+                val friendly = "설정을 적용하지 못했어요. 다시 시도해 주세요."
+                rollbackAudio(prev, friendly)
+                onFailure(friendly)
             }
         }
     }
@@ -925,14 +955,15 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             cur.copy(
                 eqSettings = clamped,
                 activeEqPresetId = eqPresetId,
-                statusMessage = "EQ: ${clamped.formatCompact()}"
+                statusMessage = "EQ: ${clamped.formatCompact()}",
+                errorMessage = null
             )
         }
 
         eqCoalescer.submit(clamped, debounceMs = debounceMs) { target ->
             val res = executeDiffEqBmap(target, prev)
             if (res.isFailure) {
-                onFailure(res.exceptionOrNull()?.message ?: "EQ 적용 실패")
+                onFailure("이퀄라이저를 적용하지 못했어요.")
             }
         }
     }
@@ -1076,7 +1107,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            rollbackAll(rollbackSnap, "프리셋 적용 실패: ${e.message}")
+            appendRuntimeNote("executeSituationPresetBmap failed: ${e.message}")
+            rollbackAll(rollbackSnap, "설정을 적용하지 못했어요. 다시 시도해 주세요.")
             Result.failure(e)
         }
     }
@@ -1097,10 +1129,10 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             val retry = client.setAudioSettingsSafe(fallbackTarget)
             if (retry.isSuccess) {
                 appendRuntimeNote("Wind Block rejected on ${ _state.value.resolvedProfile.id }; retried safely with windBlock=false")
-                return retry.getOrThrow() to "이 기기 펌웨어가 바람 차단 설정을 거부해 바람 차단 OFF로 안전 적용했습니다."
+                return retry.getOrThrow() to "이 기기에서는 바람 소리 줄이기를 지원하지 않아 끄고 적용했어요."
             }
         }
-        throw firstTry.exceptionOrNull() ?: IllegalStateException("AudioSettings 쓰기 실패")
+        throw firstTry.exceptionOrNull() ?: IllegalStateException("설정을 적용하지 못했어요.")
     }
 
     suspend fun setAncLevel(level: Int): Result<Unit> {
@@ -1166,7 +1198,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            rollbackAudio(rollbackSnap, "ANR 변경 실패: ${e.message}")
+            appendRuntimeNote("executeAnrModeBmap failed: ${e.message}")
+            rollbackAudio(rollbackSnap, "설정을 적용하지 못했어요. 다시 시도해 주세요.")
             Result.failure(e)
         }
     }
@@ -1221,7 +1254,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            rollbackAudio(rollbackSnap, "ANC 조절 실패: ${e.message}")
+            appendRuntimeNote("executeAncLevelBmap failed: ${e.message}")
+            rollbackAudio(rollbackSnap, "설정을 적용하지 못했어요. 다시 시도해 주세요.")
             Result.failure(e)
         }
     }
@@ -1275,7 +1309,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            rollbackAudio(rollbackSnap, "설정 적용 실패: ${e.message}")
+            appendRuntimeNote("executeAudioSettingsBmap failed: ${e.message}")
+            rollbackAudio(rollbackSnap, "설정을 적용하지 못했어요. 다시 시도해 주세요.")
             Result.failure(e)
         }
     }
@@ -1294,7 +1329,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
                     isBusy = false,
                     audioSettings = res.settings,
                     currentMode = res.mode,
-                    statusMessage = if (enabled && !res.fallbackTriggered) "ActiveSense ON" else if (enabled) "Aware 안전 전환" else "ActiveSense OFF",
+                    statusMessage = if (enabled && !res.fallbackTriggered) "큰 소리 자동 조절 켜짐" else if (enabled) "주변 소리 모드 전환" else "큰 소리 자동 조절 꺼짐",
+                    errorMessage = null,
                     warningNotice = res.noticeKo
                 )
             }
@@ -1303,7 +1339,9 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _state.update { it.copy(isBusy = false, statusMessage = "ActiveSense 오류: ${e.message}") }
+            appendRuntimeNote("toggleActiveSense failed: ${e.message}")
+            val friendly = "설정을 적용하지 못했어요. 다시 시도해 주세요."
+            _state.update { it.copy(isBusy = false, statusMessage = friendly, errorMessage = friendly) }
             Result.failure(e)
         }
     }
@@ -1330,7 +1368,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            rollbackEq(rollbackSnap, "EQ 적용 실패: ${e.message}")
+            appendRuntimeNote("executeDiffEqBmap failed: ${e.message}")
+            rollbackEq(rollbackSnap, "이퀄라이저를 적용하지 못했어요. 다시 시도해 주세요.")
             Result.failure(e)
         }
     }
@@ -1346,7 +1385,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
                 eqSettings = prev.eqSettings,
                 activePresetId = prev.activePresetId,
                 activeEqPresetId = prev.activeEqPresetId,
-                statusMessage = errorMsg
+                statusMessage = errorMsg,
+                errorMessage = errorMsg
             )
         }
         syncCachedStateAndWidgetsAsync(busy = false)
@@ -1361,7 +1401,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
                 cncAncEnabled = prev.cncAncEnabled,
                 currentMode = prev.currentMode,
                 activePresetId = prev.activePresetId,
-                statusMessage = errorMsg
+                statusMessage = errorMsg,
+                errorMessage = errorMsg
             )
         }
         syncCachedStateAndWidgetsAsync(busy = false)
@@ -1373,7 +1414,8 @@ class BoseControllerRepository private constructor(private val appContext: Conte
                 isBusy = false,
                 eqSettings = prev.eqSettings,
                 activeEqPresetId = prev.activeEqPresetId,
-                statusMessage = errorMsg
+                statusMessage = errorMsg,
+                errorMessage = errorMsg
             )
         }
     }
@@ -1382,15 +1424,16 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         val prev = _state.value.multipointEnabled
         _state.update { it.copy(multipointEnabled = enabled) }
         val client = ensureConnected(fetchSnapshotImmediately = false).getOrElse {
-            _state.update { cur -> cur.copy(multipointEnabled = prev, statusMessage = it.message) }
+            _state.update { cur -> cur.copy(multipointEnabled = prev, errorMessage = it.message) }
             return Result.failure(it)
         }
         return try {
             val res = client.setMultipoint(enabled).getOrThrow()
-            _state.update { it.copy(multipointEnabled = res, statusMessage = "멀티포인트 ${if (res) "켜짐" else "꺼짐"}") }
+            _state.update { it.copy(multipointEnabled = res, errorMessage = null) }
             Result.success(Unit)
         } catch (e: Exception) {
-            _state.update { it.copy(multipointEnabled = prev, statusMessage = "멀티포인트 오류: ${e.message}") }
+            appendRuntimeNote("setMultipoint failed: ${e.message}")
+            _state.update { it.copy(multipointEnabled = prev, errorMessage = "멀티포인트 설정을 바꾸지 못했어요.") }
             Result.failure(e)
         }
     }
@@ -1399,15 +1442,16 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         val prev = _state.value.sidetone
         _state.update { it.copy(sidetone = SidetoneState(1, level)) }
         val client = ensureConnected(fetchSnapshotImmediately = false).getOrElse {
-            _state.update { cur -> cur.copy(sidetone = prev, statusMessage = it.message) }
+            _state.update { cur -> cur.copy(sidetone = prev, errorMessage = it.message) }
             return Result.failure(it)
         }
         return try {
             val res = client.setSidetone(level).getOrThrow()
-            _state.update { it.copy(sidetone = res, statusMessage = "통화 내 목소리(Sidetone): 단계 ${res.level}") }
+            _state.update { it.copy(sidetone = res, errorMessage = null) }
             Result.success(Unit)
         } catch (e: Exception) {
-            _state.update { it.copy(sidetone = prev, statusMessage = "Sidetone 오류: ${e.message}") }
+            appendRuntimeNote("setSidetone failed: ${e.message}")
+            _state.update { it.copy(sidetone = prev, errorMessage = "통화 중 내 목소리 설정을 바꾸지 못했어요.") }
             Result.failure(e)
         }
     }
@@ -1416,10 +1460,11 @@ class BoseControllerRepository private constructor(private val appContext: Conte
         val client = ensureConnected(fetchSnapshotImmediately = false).getOrElse { return Result.failure(it) }
         return try {
             client.routeAudioTo(mac).getOrThrow()
-            _state.update { it.copy(statusMessage = "오디오 소스 전환 요청됨") }
+            _state.update { it.copy(errorMessage = null) }
             Result.success(Unit)
         } catch (e: Exception) {
-            _state.update { it.copy(statusMessage = "오디오 전환 오류: ${e.message}") }
+            appendRuntimeNote("routeAudioToDevice failed: ${e.message}")
+            _state.update { it.copy(errorMessage = "연결 기기를 전환하지 못했어요.") }
             Result.failure(e)
         }
     }
@@ -1456,7 +1501,7 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             it.copy(
                 situationPresets = updated,
                 activePresetId = presetId,
-                statusMessage = "현재 설정으로 '$name' 덮어쓰기 완료"
+                statusMessage = "'$name'에 저장했어요"
             )
         }
         scope.launch { prefs.saveSituationPresets(updated) }
@@ -1465,33 +1510,33 @@ class BoseControllerRepository private constructor(private val appContext: Conte
 
     fun deleteSituationPreset(presetId: String) {
         val updated = PresetStoreCodec.deleteSituationPreset(_state.value.situationPresets, presetId)
-        _state.update { it.copy(situationPresets = updated, statusMessage = "프리셋 삭제됨") }
+        _state.update { it.copy(situationPresets = updated, statusMessage = "프리셋을 삭제했어요") }
         scope.launch { prefs.saveSituationPresets(updated) }
         syncCachedStateAndWidgetsAsync()
     }
 
     fun restoreDefaultSituationPresets() {
         val defaults = com.bosecontrol.bmap.preset.BuiltInPresets.defaultSituationPresets
-        _state.update { it.copy(situationPresets = defaults, statusMessage = "상황별 프리셋 기본값 복원됨") }
+        _state.update { it.copy(situationPresets = defaults, statusMessage = "기본 프리셋으로 복원했어요") }
         scope.launch { prefs.resetSituationPresets() }
         syncCachedStateAndWidgetsAsync()
     }
 
     fun upsertEqPreset(preset: EqPreset) {
         val updated = PresetStoreCodec.upsertEqPreset(_state.value.eqPresets, preset)
-        _state.update { it.copy(eqPresets = updated, statusMessage = "EQ 프리셋 저장: ${preset.name}") }
+        _state.update { it.copy(eqPresets = updated, statusMessage = "'${preset.name}' EQ를 저장했어요") }
         scope.launch { prefs.saveEqPresets(updated) }
     }
 
     fun deleteEqPreset(presetId: String) {
         val updated = PresetStoreCodec.deleteEqPreset(_state.value.eqPresets, presetId)
-        _state.update { it.copy(eqPresets = updated, statusMessage = "EQ 프리셋 삭제됨") }
+        _state.update { it.copy(eqPresets = updated, statusMessage = "EQ 프리셋을 삭제했어요") }
         scope.launch { prefs.saveEqPresets(updated) }
     }
 
     fun restoreDefaultEqPresets() {
         val defaults = com.bosecontrol.bmap.preset.BuiltInPresets.defaultEqPresets
-        _state.update { it.copy(eqPresets = defaults, statusMessage = "EQ 프리셋 기본값 복원됨") }
+        _state.update { it.copy(eqPresets = defaults, statusMessage = "기본 EQ로 복원했어요") }
         scope.launch { prefs.resetEqPresets() }
     }
 
@@ -1625,7 +1670,7 @@ class BoseControllerRepository private constructor(private val appContext: Conte
     fun resetTenBandToFlat() {
         val flatPreset = _state.value.tenBandPresets.firstOrNull { it.id == "eq10_flat" }
         setTenBandSettings(TenBandEqSettings.FLAT, presetId = flatPreset?.id)
-        _state.update { it.copy(statusMessage = "10밴드 EQ 플랫 초기화") }
+        _state.update { it.copy(statusMessage = "EQ를 모두 0으로 맞췄어요") }
     }
 
     fun upsertTenBandPreset(preset: TenBandEqPreset) {
@@ -1637,7 +1682,7 @@ class BoseControllerRepository private constructor(private val appContext: Conte
                 tenBandPresets = updated,
                 tenBandSettings = norm,
                 activeTenBandPresetId = preset.id,
-                statusMessage = "10밴드 프리셋 저장: ${preset.name}"
+                statusMessage = "'${preset.name}' EQ를 저장했어요"
             )
         }
         pushTenBandFullAsync(s.tenBandEnabled, norm, s.tenBandAutoPreamp, s.tenBandManualPreampDb, s.tenBandLimiterEnabled)
@@ -1656,7 +1701,7 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             it.copy(
                 tenBandPresets = updated,
                 activeTenBandPresetId = presetId,
-                statusMessage = "현재 10밴드 설정으로 '$name' 덮어쓰기 완료"
+                statusMessage = "'$name'에 저장했어요"
             )
         }
         scope.launch { prefs.saveTenBandPresets(updated) }
@@ -1668,7 +1713,7 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             cur.copy(
                 tenBandPresets = updated,
                 activeTenBandPresetId = if (cur.activeTenBandPresetId == presetId) null else cur.activeTenBandPresetId,
-                statusMessage = "10밴드 프리셋 삭제됨"
+                statusMessage = "EQ 프리셋을 삭제했어요"
             )
         }
         scope.launch { prefs.saveTenBandPresets(updated) }
@@ -1676,7 +1721,7 @@ class BoseControllerRepository private constructor(private val appContext: Conte
 
     fun restoreDefaultTenBandPresets() {
         val defaults = com.bosecontrol.bmap.preset.BuiltInTenBandPresets.defaults
-        _state.update { it.copy(tenBandPresets = defaults, statusMessage = "10밴드 EQ 프리셋 기본값 복원됨") }
+        _state.update { it.copy(tenBandPresets = defaults, statusMessage = "기본 EQ로 복원했어요") }
         scope.launch { prefs.resetTenBandPresets() }
     }
 
@@ -1684,7 +1729,7 @@ class BoseControllerRepository private constructor(private val appContext: Conte
 
     @SuppressLint("MissingPermission")
     suspend fun runDiagnostics(): String = withContext(Dispatchers.IO) {
-        _state.update { it.copy(isRunningDiagnostics = true, statusMessage = "1탭 진단 실행 중...") }
+        _state.update { it.copy(isRunningDiagnostics = true, statusMessage = "연결 로그를 만드는 중...") }
         val isoFormatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply {
             timeZone = TimeZone.getTimeZone("UTC")
         }
@@ -1763,7 +1808,7 @@ class BoseControllerRepository private constructor(private val appContext: Conte
             it.copy(
                 isRunningDiagnostics = false,
                 lastDiagnosticReport = formatted,
-                statusMessage = "진단 완료 (${probes.size}개 블록 프로브)"
+                statusMessage = "연결 로그를 만들었어요"
             )
         }
         formatted

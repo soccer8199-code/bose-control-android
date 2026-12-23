@@ -18,6 +18,7 @@ import com.bosecontrol.bmap.protocol.BoseDeviceCatalog
 import com.bosecontrol.bmap.protocol.EqSettings
 import com.bosecontrol.bmap.protocol.HeadphoneMode
 import com.bosecontrol.bmap.protocol.SpatialMode
+import com.bosecontrol.bmap.theme.ThemeMode
 import com.bosecontrol.bmap.transport.LinkPolicy
 import com.bosecontrol.bmap.transport.TransportKind
 
@@ -46,9 +47,114 @@ data class CachedWidgetState(
     val caseBatteryPercent: Int? = null
 )
 
-class AppPreferences(context: Context) {
-    private val prefs: SharedPreferences =
+class AppPreferences internal constructor(
+    private val prefs: SharedPreferences
+) {
+    constructor(context: Context) : this(
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    )
+
+    fun getThemeMode(): ThemeMode =
+        ThemeMode.fromName(prefs.getString(KEY_THEME_MODE, null))
+
+    fun setThemeMode(mode: ThemeMode) {
+        prefs.edit().putString(KEY_THEME_MODE, mode.name).apply()
+    }
+
+    /**
+     * One-time safe migration for existing users upgrading from <= v0.6.0:
+     * updates untouched built-in preset labels/subtitles to the simplified v0.6.1 Korean copy
+     * while preserving any user-renamed presets, custom values, and user-created presets.
+     */
+    fun migrateBuiltInCopyV061IfNeeded() {
+        if (prefs.getInt(KEY_COPY_MIGRATION_VERSION, 0) >= COPY_MIGRATION_V061) return
+        val legacySituationNames = mapOf(
+            BuiltInPresets.ID_BUS to "버스·저주파 완화",
+            BuiltInPresets.ID_FOCUS to "완전 집중",
+            BuiltInPresets.ID_CINEMA to "영화·영상 몰입",
+            BuiltInPresets.ID_WALK_SUBWAY to "도보·지하철 이동",
+            BuiltInPresets.ID_CAFE to "카페·사무실 대화",
+            BuiltInPresets.ID_AWARE to "외부 투명 (Aware)"
+        )
+        val rawSit = prefs.getString(KEY_SITUATION_PRESETS, null)
+        if (!rawSit.isNullOrBlank()) {
+            val defaultsById = BuiltInPresets.defaultSituationPresets.associateBy { it.id }
+            val loaded = PresetStoreCodec.decodeSituationPresets(rawSit)
+            var changed = false
+            val migrated = loaded.map { p ->
+                val fresh = defaultsById[p.id]
+                val legacyName = legacySituationNames[p.id]
+                if (fresh != null && p.isBuiltIn && legacyName != null && p.name == legacyName) {
+                    changed = true
+                    p.copy(
+                        name = fresh.name,
+                        shortName = fresh.shortName,
+                        description = fresh.description
+                    )
+                } else {
+                    p
+                }
+            }
+            if (changed) saveSituationPresets(migrated)
+        }
+
+        val legacyEqNames = mapOf(
+            "eq_flat" to "원음 플랫 (Flat)",
+            "eq_balanced_clean" to "밸런스·오디오파일",
+            "eq_low_fatigue" to "장시간 클린",
+            "eq_vocal" to "보컬·팟캐스트",
+            "eq_vshape" to "팝·힙합·EDM 펀치",
+            "eq_cinema" to "시네마·대사",
+            "eq_bus_rumble" to "버스 저주파 컷"
+        )
+        val rawEq = prefs.getString(KEY_EQ_PRESETS, null)
+        if (!rawEq.isNullOrBlank()) {
+            val defaultsById = BuiltInPresets.defaultEqPresets.associateBy { it.id }
+            val loaded = PresetStoreCodec.decodeEqPresets(rawEq)
+            var changed = false
+            val migrated = loaded.map { p ->
+                val fresh = defaultsById[p.id]
+                val legacyName = legacyEqNames[p.id]
+                if (fresh != null && p.isBuiltIn && legacyName != null && p.name == legacyName) {
+                    changed = true
+                    p.copy(name = fresh.name, subtitle = fresh.subtitle, tip = fresh.tip)
+                } else {
+                    p
+                }
+            }
+            if (changed) saveEqPresets(migrated)
+        }
+
+        val legacyTenBandNames = mapOf(
+            BuiltInTenBandPresets.ID_FLAT to "원음 플랫",
+            BuiltInTenBandPresets.ID_HARMAN to "하만 타겟 보정",
+            BuiltInTenBandPresets.ID_BUS_RUMBLE to "버스 저주파 핀셋 컷",
+            BuiltInTenBandPresets.ID_VOCAL to "보컬·팟캐스트",
+            BuiltInTenBandPresets.ID_CINEMA to "시네마·OTT",
+            BuiltInTenBandPresets.ID_PUNCH to "팝·힙합·EDM 펀치",
+            BuiltInTenBandPresets.ID_ACOUSTIC to "어쿠스틱·클래식",
+            BuiltInTenBandPresets.ID_LATE_NIGHT to "심야 저볼륨"
+        )
+        val rawTen = prefs.getString(KEY_TEN_BAND_PRESETS, null)
+        if (!rawTen.isNullOrBlank()) {
+            val defaultsById = BuiltInTenBandPresets.defaults.associateBy { it.id }
+            val loaded = TenBandPresetCodec.decodePresets(rawTen)
+            var changed = false
+            val migrated = loaded.map { p ->
+                val fresh = defaultsById[p.id]
+                val legacyName = legacyTenBandNames[p.id]
+                if (fresh != null && p.isBuiltIn && legacyName != null && p.name == legacyName) {
+                    changed = true
+                    p.copy(name = fresh.name, subtitle = fresh.subtitle)
+                } else {
+                    p
+                }
+            }
+            if (changed) saveTenBandPresets(migrated)
+        }
+
+        prefs.edit().putInt(KEY_COPY_MIGRATION_VERSION, COPY_MIGRATION_V061).apply()
+    }
 
     fun loadSituationPresets(): List<SituationPreset> =
         PresetStoreCodec.decodeSituationPresets(prefs.getString(KEY_SITUATION_PRESETS, null))
@@ -300,5 +406,8 @@ class AppPreferences(context: Context) {
         private const val KEY_TEN_BAND_GAINS = "ten_band_gains_json"
         private const val KEY_AD_FREE_UNTIL_MS = "ad_free_until_ms"
         private const val KEY_PRO_PURCHASED_CACHED = "pro_purchased_cached"
+        private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_COPY_MIGRATION_VERSION = "copy_migration_version"
+        private const val COPY_MIGRATION_V061 = 1
     }
 }

@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12+ Material You Dynamic Light tokens (One UI 7 Frosted Light) -->
-    <color name="widget_border">#14000000</color>
+    <!-- Android 12+ Material You Dynamic Light tokens (One UI 7 Crisp Frosted Light) -->
+    <color name="widget_border">#290F172A</color>
     <color name="widget_text_primary">@android:color/system_neutral1_900</color>
-    <color name="widget_text_secondary">@android:color/system_neutral1_600</color>
-    <color name="widget_chip_bg">#0E000000</color>
-    <color name="widget_chip_inactive_text">@android:color/system_neutral1_800</color>
-    <color name="widget_track_bg">#16000000</color>
-    <color name="widget_track_tick">#33000000</color>
+    <color name="widget_text_secondary">@android:color/system_neutral1_700</color>
+    <color name="widget_chip_bg">#1A0F172A</color>
+    <color name="widget_chip_inactive_text">@android:color/system_neutral1_900</color>
+    <color name="widget_track_bg">#220F172A</color>
+    <color name="widget_track_tick">#470F172A</color>
     <color name="widget_accent">@android:color/system_accent1_600</color>
     <color name="widget_chip_active_text">@android:color/system_neutral1_0</color>
     <color name="widget_thumb_dot">#E6FFFFFF</color>
-    <color name="widget_connected_dot">#16A34A</color>
-    <color name="widget_busy_dot">#D97706</color>
+    <color name="widget_connected_dot">#15803D</color>
+    <color name="widget_busy_dot">#B45309</color>
     <color name="widget_idle_dot">@android:color/system_neutral1_500</color>
 </resources>

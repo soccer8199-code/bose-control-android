@@ -71,13 +71,14 @@ class WidgetLayoutPolicyTest {
         assertFalse(wide.useCompactAncLabel)
 
         assertEquals("6", WidgetLayoutPolicy.formatWidgetAncValue(6, compact = true))
-        assertEquals("ANC 6", WidgetLayoutPolicy.formatWidgetAncValue(6, compact = false))
+        assertEquals("노캔 6", WidgetLayoutPolicy.formatWidgetAncValue(6, compact = false))
     }
 
     @Test
     fun presetLabelsRemainConciseForOneLineWidgetPills() {
         assertEquals("버스", WidgetLayoutPolicy.formatCompactPresetLabel(BuiltInPresets.ID_BUS, "버스"))
-        assertEquals("대화", WidgetLayoutPolicy.formatCompactPresetLabel(BuiltInPresets.ID_CAFE, "카페·사무실 대화"))
+        assertEquals("카페", WidgetLayoutPolicy.formatCompactPresetLabel(BuiltInPresets.ID_CAFE, "카페·사무실 대화"))
+        assertEquals("주변", WidgetLayoutPolicy.formatCompactPresetLabel(BuiltInPresets.ID_AWARE, "외부 투명 (Aware)"))
         assertEquals("비행기모", WidgetLayoutPolicy.formatCompactPresetLabel("custom_1", "비행기모드최대"))
     }
 }

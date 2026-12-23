@@ -9,10 +9,10 @@ enum class DeviceCategory(val labelKo: String) {
 }
 
 enum class AncControlType(val labelKo: String) {
-    AUDIO_SETTINGS_31_10("연속 ANC [31.10]"),
-    CNC_1_5("연속 CNC [1.5]"),
-    ANR_1_6("이산 ANR [1.6]"),
-    NONE("ANC 없음")
+    AUDIO_SETTINGS_31_10("단계 조절"),
+    CNC_1_5("단계 조절"),
+    ANR_1_6("모드 선택"),
+    NONE("미지원")
 }
 
 enum class BatteryLayout(val labelKo: String) {
@@ -288,8 +288,8 @@ object BoseDeviceCatalog {
 
     val GENERIC_BMAP = BoseDeviceProfile(
         id = ID_GENERIC_BMAP,
-        displayName = "범용 Bose BMAP (자동 프로브)",
-        shortBadge = "Bose BMAP",
+        displayName = "기타 Bose 기기",
+        shortBadge = "Bose 기기",
         category = DeviceCategory.HEADPHONES,
         productIds = emptySet(),
         preferredRfcommChannels = listOf(BmapFblocks.BOSE_RFCOMM_CHANNEL, BmapFblocks.BOSE_RFCOMM_CHANNEL_LEGACY),
@@ -609,10 +609,10 @@ object UniversalPresetAdapter {
         } else null
 
         val summary = when (ancAction) {
-            is PresetAncAction.AudioSettings3110 -> "ANC ${ancAction.settings.cncLevel}"
-            is PresetAncAction.Cnc15 -> "CNC ${ancAction.ancLevel}"
-            is PresetAncAction.Anr16 -> "ANR ${ancAction.anrMode.shortLabelKo}"
-            is PresetAncAction.ModeOnly313 -> if (preset.spatial != SpatialMode.OFF) "몰입 ${preset.spatial.shortLabelKo}" else "기본"
+            is PresetAncAction.AudioSettings3110 -> "노캔 ${ancAction.settings.cncLevel}"
+            is PresetAncAction.Cnc15 -> "노캔 ${ancAction.ancLevel}"
+            is PresetAncAction.Anr16 -> "노캔 ${ancAction.anrMode.shortLabelKo}"
+            is PresetAncAction.ModeOnly313 -> if (preset.spatial != SpatialMode.OFF) "공간 ${preset.spatial.shortLabelKo}" else "기본"
             PresetAncAction.None -> "EQ 적용"
         }
 
@@ -627,26 +627,27 @@ object UniversalPresetAdapter {
     fun formatPresetMetadataSummary(preset: SituationPreset, capabilities: DeviceCapabilities): String {
         return when (capabilities.ancControlType) {
             AncControlType.AUDIO_SETTINGS_31_10 -> buildString {
-                append("ANC ${preset.ancLevel}")
+                append("노캔 ${preset.ancLevel}")
                 when {
-                    capabilities.supportsActiveSense && preset.activeSense -> append(" · 투명")
+                    capabilities.supportsActiveSense && preset.activeSense -> append(" · 주변 소리")
                     capabilities.supportsSpatial && preset.spatial != SpatialMode.OFF -> append(" · ${preset.spatial.shortLabelKo}")
-                    capabilities.supportsWindBlock && preset.windBlock -> append(" · 바람")
-                    else -> append(" · 원음")
+                    capabilities.supportsWindBlock && preset.windBlock -> append(" · 바람 차단")
+                    preset.ancLevel >= 10 -> append(" · 최대")
+                    else -> append(" · 대화")
                 }
             }
             AncControlType.CNC_1_5 -> buildString {
-                append("ANC ${preset.ancLevel}")
-                if (capabilities.supportsWindBlock && preset.windBlock) append(" · 바람")
+                append("노캔 ${preset.ancLevel}")
+                if (capabilities.supportsWindBlock && preset.windBlock) append(" · 바람 차단")
                 else append(" · EQ ${preset.eq.formatCompact()}")
             }
             AncControlType.ANR_1_6 -> {
                 val anr = mapPresetToAnrMode(preset.ancLevel, preset.windBlock)
-                "ANR ${anr.shortLabelKo} · 10밴드"
+                "노캔 ${anr.shortLabelKo} · 세부 EQ"
             }
             AncControlType.NONE -> buildString {
                 if (capabilities.supportsSpatial && preset.spatial != SpatialMode.OFF) {
-                    append("몰입 ${preset.spatial.shortLabelKo} · ")
+                    append("공간 ${preset.spatial.shortLabelKo} · ")
                 }
                 append("EQ ${preset.eq.formatCompact()}")
             }

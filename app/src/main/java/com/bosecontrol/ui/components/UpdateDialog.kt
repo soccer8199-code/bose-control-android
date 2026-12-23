@@ -1,5 +1,6 @@
 package com.bosecontrol.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -18,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.bosecontrol.BuildConfig
 import com.bosecontrol.bmap.update.ReleaseMetadata
 import com.bosecontrol.bmap.update.UpdateUiState
+import com.bosecontrol.ui.theme.OneUiTheme
 import com.bosecontrol.ui.theme.OneUiTokens
 import com.bosecontrol.ui.theme.tabular
 
@@ -32,6 +34,7 @@ fun TopBarUpdateButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val chrome = OneUiTheme.chrome
     val isNew = updateState.updateAvailable && updateState.latestRelease != null
     val isDownloading = updateState.downloading
     val isChecking = updateState.checking
@@ -52,6 +55,8 @@ fun TopBarUpdateButton(
         shape = CircleShape,
         color = containerColor,
         contentColor = contentColor,
+        border = if (!isNew && !isDownloading) BorderStroke(1.dp, chrome.cardBorder) else null,
+        shadowElevation = if (!isNew && !isDownloading) chrome.tileShadowElevation else 0.dp,
         modifier = modifier
     ) {
         Row(
@@ -92,8 +97,8 @@ fun TopBarUpdateButton(
 
             val label = when {
                 isDownloading -> "${updateState.downloadProgress}%"
-                isChecking -> "확인중"
-                isNew -> "NEW ${updateState.latestRelease!!.tagName}"
+                isChecking -> "확인 중"
+                isNew -> "업데이트"
                 else -> "업데이트"
             }
             Text(
@@ -107,7 +112,7 @@ fun TopBarUpdateButton(
 }
 
 /**
- * One UI 7 ModalBottomSheet for in-app GitHub Releases update checking & installation.
+ * One UI 7 ModalBottomSheet for in-app update checking & installation.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -119,6 +124,7 @@ fun AppUpdateDialog(
     onOpenReleasePage: (String?) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val chrome = OneUiTheme.chrome
     val release = updateState.latestRelease
     val statusMsg = updateState.statusMessage
     val errorMsg = updateState.errorMessage
@@ -174,15 +180,15 @@ fun AppUpdateDialog(
                     Text(
                         text = when {
                             updateState.checking -> "업데이트 확인 중"
-                            updateState.updateAvailable && release != null -> "새 버전 ${release.tagName} 출시"
-                            errorMsg != null -> "업데이트 확인 실패"
+                            updateState.updateAvailable && release != null -> "새 버전이 있어요 (${release.tagName})"
+                            errorMsg != null -> "확인하지 못했어요"
                             else -> "앱 업데이트"
                         },
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "현재 설치 버전 v${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
+                        text = "현재 버전 v${BuildConfig.VERSION_NAME}",
                         style = MaterialTheme.typography.bodySmall.tabular(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -193,7 +199,8 @@ fun AppUpdateDialog(
                 updateState.checking -> {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, chrome.cardBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(
@@ -203,7 +210,7 @@ fun AppUpdateDialog(
                         ) {
                             CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp)
                             Text(
-                                "GitHub Releases에서 최신 버전을 확인하고 있습니다...",
+                                "새 버전이 있는지 확인하고 있어요...",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -213,7 +220,8 @@ fun AppUpdateDialog(
                 updateState.updateAvailable && release != null -> {
                     Surface(
                         shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, chrome.cardBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -221,7 +229,7 @@ fun AppUpdateDialog(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                text = release.title.ifBlank { "BoseControl ${release.tagName}" },
+                                text = release.title.ifBlank { "${BuildConfig.APP_DISPLAY_NAME} ${release.tagName}" },
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.primary
@@ -249,7 +257,7 @@ fun AppUpdateDialog(
                                     .clip(CircleShape)
                             )
                             Text(
-                                "APK 다운로드 및 SHA-256 무결성 검증 중... ${updateState.downloadProgress}%",
+                                "업데이트 다운로드 중... ${updateState.downloadProgress}%",
                                 style = MaterialTheme.typography.labelMedium.tabular(),
                                 color = MaterialTheme.colorScheme.primary
                             )
@@ -281,7 +289,8 @@ fun AppUpdateDialog(
                 else -> {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, chrome.cardBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -289,18 +298,11 @@ fun AppUpdateDialog(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = statusMsg ?: "현재 최신 버전(v${BuildConfig.VERSION_NAME})입니다.",
+                                text = statusMsg ?: "이미 최신 버전이에요.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 color = MaterialTheme.colorScheme.secondary
                             )
-                            if (release != null) {
-                                Text(
-                                    text = "최신 배포 태그: ${release.tagName}",
-                                    style = MaterialTheme.typography.labelSmall.tabular(),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
                         }
                     }
                 }
@@ -319,7 +321,7 @@ fun AppUpdateDialog(
                     Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        if (updateState.downloading) "다운로드 중... ${updateState.downloadProgress}%" else "1탭 다운로드 및 설치",
+                        if (updateState.downloading) "다운로드 중... ${updateState.downloadProgress}%" else "지금 업데이트",
                         style = MaterialTheme.typography.labelLarge.tabular(),
                         fontWeight = FontWeight.Bold
                     )
@@ -335,7 +337,7 @@ fun AppUpdateDialog(
                     shape = CircleShape,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("릴리즈 보기")
+                    Text("변경 내용")
                 }
                 if (!updateState.updateAvailable) {
                     Button(

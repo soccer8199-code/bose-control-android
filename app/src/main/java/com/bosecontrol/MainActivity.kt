@@ -2,15 +2,21 @@ package com.bosecontrol
 
 import android.Manifest
 import android.content.Intent
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.bosecontrol.ads.FlavorAdController
 import com.bosecontrol.billing.FlavorBillingController
@@ -18,6 +24,8 @@ import com.bosecontrol.data.BoseControllerRepository
 import com.bosecontrol.ui.BoseControlApp
 import com.bosecontrol.ui.theme.BoseControlTheme
 import com.bosecontrol.update.FlavorUpdateController
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 class MainActivity : ComponentActivity() {
 
@@ -52,7 +60,37 @@ class MainActivity : ComponentActivity() {
         setContent {
             val adState by adController.state.collectAsStateWithLifecycle()
             val proState by billingController.state.collectAsStateWithLifecycle()
-            BoseControlTheme {
+            val themeMode by remember(repository) {
+                repository.state.map { it.themeMode }.distinctUntilChanged()
+            }.collectAsStateWithLifecycle(initialValue = repository.prefs.getThemeMode())
+
+            val systemDark = isSystemInDarkTheme()
+            val useDarkTheme = themeMode.resolveDarkTheme(systemDark)
+
+            // Instantly sync status bar & navigation bar icon contrast on ThemeMode or system dark change
+            DisposableEffect(useDarkTheme) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (useDarkTheme) {
+                        SystemBarStyle.dark(Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    },
+                    navigationBarStyle = if (useDarkTheme) {
+                        SystemBarStyle.dark(Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    }
+                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    window.isNavigationBarContrastEnforced = false
+                }
+                val insetsController = WindowCompat.getInsetsController(window, window.decorView)
+                insetsController.isAppearanceLightStatusBars = !useDarkTheme
+                insetsController.isAppearanceLightNavigationBars = !useDarkTheme
+                onDispose {}
+            }
+
+            BoseControlTheme(darkTheme = useDarkTheme) {
                 BoseControlApp(
                     repository = repository,
                     hasBluetoothPermission = hasBtPermissionState.value,
@@ -116,7 +154,7 @@ class MainActivity : ComponentActivity() {
     private fun consumePaywallIntent(intent: Intent?) {
         if (intent?.getBooleanExtra(EXTRA_OPEN_PRO_PAYWALL, false) == true) {
             pendingPaywallFeature.value =
-                intent.getStringExtra(EXTRA_PAYWALL_FEATURE_LABEL) ?: "홈 화면 위젯 · 퀵세팅 타일"
+                intent.getStringExtra(EXTRA_PAYWALL_FEATURE_LABEL) ?: "홈 화면 위젯 · 빠른 설정"
         }
     }
 

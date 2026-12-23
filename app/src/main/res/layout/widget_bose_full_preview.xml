@@ -231,7 +231,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
                 android:singleLine="true"
-                android:text="대화"
+                android:text="카페"
                 android:textColor="@color/widget_chip_inactive_text"
                 android:textSize="11.5sp" />
         </LinearLayout>
@@ -258,7 +258,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
                 android:singleLine="true"
-                android:text="투명"
+                android:text="주변"
                 android:textColor="@color/widget_chip_inactive_text"
                 android:textSize="11.5sp" />
         </LinearLayout>
@@ -323,7 +323,7 @@
             android:paddingStart="7dp"
             android:paddingEnd="7dp"
             android:singleLine="true"
-            android:text="ANC 6"
+            android:text="노캔 6"
             android:textColor="@color/widget_accent"
             android:textSize="11sp"
             android:textStyle="bold" />

@@ -63,7 +63,7 @@ class FlavorUpdateController(private val activity: ComponentActivity) : AppUpdat
             downloading = true,
             downloadProgress = 0,
             errorMessage = null,
-            statusMessage = "APK 다운로드 시작..."
+            statusMessage = "다운로드 시작..."
         )
 
         activity.lifecycleScope.launch {
@@ -76,7 +76,7 @@ class FlavorUpdateController(private val activity: ComponentActivity) : AppUpdat
                 _state.value = _state.value.copy(
                     downloading = false,
                     downloadProgress = 100,
-                    statusMessage = "검증 완료! 설치 화면을 엽니다."
+                    statusMessage = "다운로드 완료! 설치를 진행해 주세요."
                 )
                 if (UpdateChecker.canInstallPackages(activity)) {
                     launchApkInstaller(apkFile)
@@ -84,7 +84,7 @@ class FlavorUpdateController(private val activity: ComponentActivity) : AppUpdat
                     pendingInstallApk = apkFile
                     Toast.makeText(
                         activity,
-                        "'출처를 알 수 없는 앱 설치'를 허용해 주세요.",
+                        "앱 설치 권한을 허용해 주세요.",
                         Toast.LENGTH_LONG
                     ).show()
                     installPermissionLauncher.launch(
@@ -92,14 +92,16 @@ class FlavorUpdateController(private val activity: ComponentActivity) : AppUpdat
                     )
                 }
             }.onFailure { err ->
+                val friendly = err.message?.takeIf { !it.contains("HTTP", true) && !it.contains("SHA", true) }
+                    ?: "다운로드하지 못했어요. 다시 시도해 주세요."
                 _state.value = _state.value.copy(
                     downloading = false,
-                    errorMessage = "다운로드 실패: ${err.message}",
+                    errorMessage = friendly,
                     statusMessage = null
                 )
                 Toast.makeText(
                     activity,
-                    "업데이트 실패: ${err.message}",
+                    friendly,
                     Toast.LENGTH_LONG
                 ).show()
             }
@@ -141,8 +143,8 @@ class FlavorUpdateController(private val activity: ComponentActivity) : AppUpdat
     private fun launchApkInstaller(apkFile: File) {
         runCatching {
             activity.startActivity(UpdateChecker.createInstallApkIntent(activity, apkFile))
-        }.onFailure { err ->
-            Toast.makeText(activity, "설치 화면 열기 실패: ${err.message}", Toast.LENGTH_LONG).show()
+        }.onFailure {
+            Toast.makeText(activity, "설치 화면을 열지 못했어요.", Toast.LENGTH_LONG).show()
         }
     }
 }

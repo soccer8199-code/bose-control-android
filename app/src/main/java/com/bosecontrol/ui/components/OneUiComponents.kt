@@ -4,8 +4,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -13,7 +15,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.NoiseAware
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -41,7 +46,9 @@ import com.bosecontrol.bmap.protocol.DeviceCategory
 import com.bosecontrol.bmap.protocol.EqCurveMath
 import com.bosecontrol.bmap.protocol.EqSettings
 import com.bosecontrol.bmap.protocol.SpatialMode
+import com.bosecontrol.bmap.theme.ThemeMode
 import com.bosecontrol.bmap.widget.AncBarLogic
+import com.bosecontrol.ui.theme.OneUiTheme
 import com.bosecontrol.ui.theme.OneUiTokens
 import com.bosecontrol.ui.theme.tabular
 
@@ -467,18 +474,21 @@ fun OneUiAncCapsuleSlider(
     // 1:1 zero-lag finger tracking while dragging; crisp spring on tap or preset jump
     val displayFraction = if (isDragging) targetFraction else animatedFraction
 
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val chrome = OneUiTheme.chrome
+    val trackColor = chrome.trackStrong
     val activeFillColor = MaterialTheme.colorScheme.primary
     val onActiveColor = MaterialTheme.colorScheme.onPrimary
-    val inactiveDotColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f)
-    val activeDotColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.42f)
+    val inactiveDotColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.42f)
+    val activeDotColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.46f)
+    val capsuleShape = RoundedCornerShape(height / 2)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .clip(RoundedCornerShape(height / 2))
+            .clip(capsuleShape)
             .background(trackColor)
+            .border(1.dp, chrome.cardBorder, capsuleShape)
             .onSizeChanged { barSize = it }
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
@@ -534,7 +544,7 @@ fun OneUiAncCapsuleSlider(
 
             // Filled capsule
             drawRoundRect(
-                color = if (liveLevel == 0) activeFillColor.copy(alpha = 0.25f) else activeFillColor,
+                color = if (liveLevel == 0) activeFillColor.copy(alpha = 0.32f) else activeFillColor,
                 topLeft = Offset.Zero,
                 size = Size(fillW, h),
                 cornerRadius = CornerRadius(h / 2f, h / 2f)
@@ -587,9 +597,11 @@ fun OneUiAnrSegmentedPill(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val chrome = OneUiTheme.chrome
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, chrome.cardBorder),
         modifier = modifier
             .fillMaxWidth()
             .height(48.dp)
@@ -653,9 +665,11 @@ fun OneUiSpatialSegmentedPill(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val chrome = OneUiTheme.chrome
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, chrome.cardBorder),
         modifier = modifier
             .fillMaxWidth()
             .height(44.dp)
@@ -722,18 +736,28 @@ fun OneUiTogglePill(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val chrome = OneUiTheme.chrome
     val bgColor by animateColorAsState(
         targetValue = if (checked) {
             MaterialTheme.colorScheme.primaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+            MaterialTheme.colorScheme.surfaceVariant
         },
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "toggleBg_$title"
     )
+    val borderColor by animateColorAsState(
+        targetValue = if (checked) {
+            MaterialTheme.colorScheme.primary.copy(alpha = if (chrome.isDark) 0.45f else 0.35f)
+        } else {
+            chrome.cardBorder
+        },
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "toggleBorder_$title"
+    )
     val iconTint by animateColorAsState(
         targetValue = if (checked) {
-            MaterialTheme.colorScheme.primary
+            MaterialTheme.colorScheme.onPrimaryContainer
         } else {
             MaterialTheme.colorScheme.onSurfaceVariant
         },
@@ -757,6 +781,7 @@ fun OneUiTogglePill(
         },
         shape = RoundedCornerShape(OneUiTokens.PillCorner),
         color = bgColor,
+        border = BorderStroke(1.dp, borderColor),
         modifier = modifier
     ) {
         Row(
@@ -772,9 +797,9 @@ fun OneUiTogglePill(
                     .clip(CircleShape)
                     .background(
                         if (checked) {
-                            MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                            MaterialTheme.colorScheme.primary.copy(alpha = if (chrome.isDark) 0.24f else 0.16f)
                         } else {
-                            MaterialTheme.colorScheme.surface.copy(alpha = 0.7f)
+                            MaterialTheme.colorScheme.surface
                         }
                     ),
                 contentAlignment = Alignment.Center
@@ -793,7 +818,11 @@ fun OneUiTogglePill(
                 Text(
                     text = if (checked) "켜짐" else subtitle,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (checked) {
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -828,17 +857,21 @@ fun OneUiEqCurveVisualizer(
         label = "eqCurveTreble"
     )
 
+    val chrome = OneUiTheme.chrome
     val primary = MaterialTheme.colorScheme.primary
     val surfaceColor = MaterialTheme.colorScheme.surface
-    val guideColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.24f)
-    val subtleBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    val majorGuideColor = chrome.chartGridMajor
+    val minorGuideColor = chrome.chartGridMinor
+    val subtleBg = chrome.chartBackground
     val axisTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val chartShape = RoundedCornerShape(20.dp)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(chartShape)
             .background(subtleBg)
+            .border(1.dp, chrome.cardBorder, chartShape)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -873,19 +906,19 @@ fun OneUiEqCurveVisualizer(
 
                     onDrawBehind {
                         drawLine(
-                            color = guideColor.copy(alpha = 0.14f),
+                            color = minorGuideColor,
                             start = Offset(0f, topGuideY),
                             end = Offset(w, topGuideY),
                             strokeWidth = guideStrokePx
                         )
                         drawLine(
-                            color = guideColor.copy(alpha = 0.14f),
+                            color = minorGuideColor,
                             start = Offset(0f, bottomGuideY),
                             end = Offset(w, bottomGuideY),
                             strokeWidth = guideStrokePx
                         )
                         drawLine(
-                            color = guideColor,
+                            color = majorGuideColor,
                             start = Offset(0f, zeroY),
                             end = Offset(w, zeroY),
                             strokeWidth = zeroStrokePx,
@@ -893,7 +926,7 @@ fun OneUiEqCurveVisualizer(
                         )
                         listOf(EqCurveMath.BASS_X, EqCurveMath.MID_X, EqCurveMath.TREBLE_X).forEach { nx ->
                             drawLine(
-                                color = guideColor.copy(alpha = 0.14f),
+                                color = minorGuideColor,
                                 start = Offset(nx * w, topGuideY),
                                 end = Offset(nx * w, bottomGuideY),
                                 strokeWidth = guideStrokePx
@@ -940,19 +973,19 @@ fun OneUiEqCurveVisualizer(
             Text(
                 "+10",
                 style = MaterialTheme.typography.labelSmall.tabular(),
-                color = axisTextColor.copy(alpha = 0.65f),
+                color = axisTextColor.copy(alpha = 0.85f),
                 modifier = Modifier.align(Alignment.TopStart)
             )
             Text(
                 "0 dB",
                 style = MaterialTheme.typography.labelSmall.tabular(),
-                color = axisTextColor.copy(alpha = 0.65f),
+                color = axisTextColor.copy(alpha = 0.85f),
                 modifier = Modifier.align(Alignment.CenterStart)
             )
             Text(
                 "-10",
                 style = MaterialTheme.typography.labelSmall.tabular(),
-                color = axisTextColor.copy(alpha = 0.65f),
+                color = axisTextColor.copy(alpha = 0.85f),
                 modifier = Modifier.align(Alignment.BottomStart)
             )
         }
@@ -964,9 +997,9 @@ fun OneUiEqCurveVisualizer(
                 .padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            EqBandAxisLabel("저음 · Bass", eq.bass)
-            EqBandAxisLabel("중음 · Mid", eq.mid)
-            EqBandAxisLabel("고음 · Treble", eq.treble)
+            EqBandAxisLabel("저음", eq.bass)
+            EqBandAxisLabel("중음", eq.mid)
+            EqBandAxisLabel("고음", eq.treble)
         }
     }
 }
@@ -1012,10 +1045,12 @@ fun OneUiBandCapsuleSlider(
     )
     val displayLevel = if (isDragging) liveValue.toFloat() else animLevel
 
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val chrome = OneUiTheme.chrome
+    val trackColor = chrome.trackStrong
     val primary = MaterialTheme.colorScheme.primary
-    val centerMark = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+    val centerMark = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
     val thumbColor = MaterialTheme.colorScheme.surface
+    val trackShape = RoundedCornerShape(18.dp)
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -1034,8 +1069,9 @@ fun OneUiBandCapsuleSlider(
             modifier = Modifier
                 .weight(1f)
                 .height(36.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .clip(trackShape)
                 .background(trackColor)
+                .border(0.75.dp, chrome.cardBorder, trackShape)
                 .onSizeChanged { barSize = it }
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->
@@ -1137,7 +1173,119 @@ fun OneUiBandCapsuleSlider(
 }
 
 /**
- * Clean Samsung One UI 7 grouped card container floating over the neutral canvas.
+ * Clean Samsung One UI 7 section header providing consistent vertical rhythm across tabs.
+ */
+@Composable
+fun OneUiSectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    trailing: (@Composable RowScope.() -> Unit)? = null
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (trailing != null) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                content = trailing
+            )
+        }
+    }
+}
+
+/**
+ * One UI 7 3-segment capsule selector for ThemeMode (시스템 | 라이트 | 다크).
+ */
+@Composable
+fun OneUiThemeModeSegmentedPill(
+    selected: ThemeMode,
+    onSelect: (ThemeMode) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val haptic = LocalHapticFeedback.current
+    val chrome = OneUiTheme.chrome
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, chrome.cardBorder),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(48.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            ThemeMode.entries.forEach { mode ->
+                val isSelected = selected == mode
+                val bg by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "themeModeBg_${mode.name}"
+                )
+                val fg by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "themeModeFg_${mode.name}"
+                )
+                val icon = when (mode) {
+                    ThemeMode.SYSTEM -> Icons.Rounded.BrightnessAuto
+                    ThemeMode.LIGHT -> Icons.Rounded.LightMode
+                    ThemeMode.DARK -> Icons.Rounded.DarkMode
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(bg)
+                        .clickable {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelect(mode)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = mode.shortLabelKo,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = fg,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Clean Samsung One UI 7 grouped card container floating over the 3-tier neutral canvas
+ * with physical 1dp border + crisp light elevation to prevent light-mode whiteout.
  */
 @Composable
 fun OneUiGroupedCard(
@@ -1146,9 +1294,12 @@ fun OneUiGroupedCard(
     contentPadding: PaddingValues = PaddingValues(18.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val chrome = OneUiTheme.chrome
     Surface(
         shape = RoundedCornerShape(cornerRadius),
         color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, chrome.cardBorder),
+        shadowElevation = chrome.cardShadowElevation,
         tonalElevation = 0.dp,
         modifier = modifier.fillMaxWidth()
     ) {

@@ -18,10 +18,10 @@ sealed class EqEngineStatus {
     data class AttachFailed(val reason: String) : EqEngineStatus()
 
     fun shortLabelKo(): String = when (this) {
-        is Active -> "활성 · Session $sessionId"
+        is Active -> "켜짐"
         Disabled -> "꺼짐"
-        is UnsupportedApi -> "미지원 (API $apiLevel)"
-        is AttachFailed -> "부착 실패"
+        is UnsupportedApi -> "미지원"
+        is AttachFailed -> "적용 안 됨"
     }
 
     fun diagnosticSummary(): String = when (this) {

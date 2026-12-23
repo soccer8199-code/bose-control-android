@@ -87,18 +87,18 @@ class FlavorBillingController(context: Context) : PurchasesUpdatedListener {
 
     fun launchPurchase(activity: Activity, onMessage: (String) -> Unit) {
         if (_state.value.isPurchased) {
-            onMessage("이미 QCTap Pro 평생 라이선스가 활성화되어 있습니다.")
+            onMessage("이미 QCTap Pro를 사용 중이에요.")
             return
         }
         if (!billingClient.isReady) {
             connectWithBackoff()
-            onMessage("Google Play 스토어에 연결 중입니다. 잠시 후 다시 시도해 주세요.")
+            onMessage("스토어에 연결하는 중이에요. 잠시 후 다시 시도해 주세요.")
             return
         }
         val details = productDetails
         if (details == null) {
             queryProProductDetails()
-            onMessage("스토어 상품 정보를 불러오는 중입니다. Play Console에 상품이 게시된 후 결제할 수 있습니다.")
+            onMessage("결제 정보를 불러오는 중이에요. 잠시 후 다시 시도해 주세요.")
             return
         }
 
@@ -119,14 +119,14 @@ class FlavorBillingController(context: Context) : PurchasesUpdatedListener {
         if (result.responseCode != BillingClient.BillingResponseCode.OK) {
             _state.update { it.copy(isPurchasing = false) }
             pendingMessageCallback = null
-            onMessage("결제 창을 열지 못했습니다 (${result.debugMessage.ifBlank { "코드 ${result.responseCode}" }}).")
+            onMessage("결제를 시작하지 못했어요. 다시 시도해 주세요.")
         }
     }
 
     fun restorePurchases(onMessage: (String) -> Unit) {
         if (!billingClient.isReady) {
             connectWithBackoff()
-            onMessage("Google Play 스토어에 연결 중입니다. 잠시 후 다시 눌러 주세요.")
+            onMessage("스토어에 연결하는 중이에요. 잠시 후 다시 눌러 주세요.")
             return
         }
         queryActivePurchases(userInitiated = true, onMessage = onMessage)
@@ -151,14 +151,13 @@ class FlavorBillingController(context: Context) : PurchasesUpdatedListener {
                 }
             }
             BillingClient.BillingResponseCode.USER_CANCELED -> {
-                cb?.let { postMain { it("결제가 취소되었습니다.") } }
+                cb?.let { postMain { it("결제를 취소했어요.") } }
             }
             BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
                 queryActivePurchases(userInitiated = true, onMessage = cb)
             }
             else -> {
-                val msg = billingResult.debugMessage.ifBlank { "코드 ${billingResult.responseCode}" }
-                cb?.let { postMain { it("결제를 완료하지 못했습니다 ($msg).") } }
+                cb?.let { postMain { it("결제를 완료하지 못했어요. 다시 시도해 주세요.") } }
             }
         }
     }
@@ -232,7 +231,7 @@ class FlavorBillingController(context: Context) : PurchasesUpdatedListener {
             if (result.responseCode == BillingClient.BillingResponseCode.OK) {
                 handlePurchases(purchases, userInitiated = userInitiated, onMessage = onMessage)
             } else if (userInitiated && onMessage != null) {
-                postMain { onMessage("구매 내역을 확인하지 못했습니다 (코드 ${result.responseCode}).") }
+                postMain { onMessage("구매 내역을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.") }
             }
         }
     }
@@ -248,7 +247,7 @@ class FlavorBillingController(context: Context) : PurchasesUpdatedListener {
 
         if (proPurchase == null) {
             if (userInitiated && onMessage != null) {
-                postMain { onMessage("복원할 QCTap Pro 구매 내역이 없습니다.") }
+                postMain { onMessage("이전 구매 내역을 찾지 못했어요.") }
             }
             return
         }
@@ -270,12 +269,12 @@ class FlavorBillingController(context: Context) : PurchasesUpdatedListener {
                 }
 
                 if (userInitiated && onMessage != null) {
-                    postMain { onMessage("QCTap Pro 평생 잠금이 해제되었습니다! 감사합니다.") }
+                    postMain { onMessage("QCTap Pro가 활성화되었어요. 감사합니다!") }
                 }
             }
             Purchase.PurchaseState.PENDING -> {
                 if (userInitiated && onMessage != null) {
-                    postMain { onMessage("결제가 대기 중입니다. 승인 완료 시 QCTap Pro가 자동 활성화됩니다.") }
+                    postMain { onMessage("결제 확인 중이에요. 완료되면 자동으로 활성화돼요.") }
                 }
             }
             else -> Unit

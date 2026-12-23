@@ -170,7 +170,7 @@ class FlavorAdController(context: Context) {
         val ad = rewardedAd
         if (ad == null) {
             preloadRewardedAd()
-            onMessage("보상형 광고를 준비하는 중입니다. 잠시 후 다시 눌러 주세요.")
+            onMessage("광고를 불러오는 중이에요. 잠시 후 다시 눌러 주세요.")
             return
         }
 
@@ -184,7 +184,7 @@ class FlavorAdController(context: Context) {
 
             override fun onAdFailedToShowFullScreenContent(error: AdError) {
                 preloadRewardedAd()
-                onMessage("광고를 표시하지 못했습니다: ${error.message}")
+                onMessage("광고를 열지 못했어요. 다시 시도해 주세요.")
             }
         }
 
@@ -194,7 +194,7 @@ class FlavorAdController(context: Context) {
             prefs.setAdFreeUntilMs(newExpiry)
             refreshAdFreeStatus()
             onRewardGranted()
-            onMessage("24시간 동안 QCTap Pro 전체 기능(무광고·10밴드 EQ·위젯)이 활성화되었습니다!")
+            onMessage("24시간 동안 QCTap Pro를 자유롭게 사용할 수 있어요!")
         }
     }
 
@@ -203,13 +203,13 @@ class FlavorAdController(context: Context) {
             UserMessagingPlatform.showPrivacyOptionsForm(activity) { formError ->
                 consentInformation?.let { updatePrivacyRequirement(it) }
                 if (formError != null) {
-                    onMessage("광고 개인화 설정을 열지 못했습니다: ${formError.message}")
+                    onMessage("맞춤 광고 설정을 열지 못했어요.")
                 } else {
-                    onMessage("광고 개인화 설정이 업데이트되었습니다.")
+                    onMessage("맞춤 광고 설정을 저장했어요.")
                 }
             }
         }.onFailure {
-            onMessage("현재 지역에서는 추가 광고 동의 설정이 필요하지 않습니다.")
+            onMessage("현재 지역에서는 추가 광고 설정이 필요하지 않아요.")
         }
     }
 
@@ -272,13 +272,14 @@ fun FlavorAdaptiveBannerSlot(
         onDispose { adView.destroy() }
     }
 
+    val chrome = com.bosecontrol.ui.theme.OneUiTheme.chrome
     Surface(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 0.dp,
         modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.75.dp)
+            HorizontalDivider(color = chrome.bottomBarBorder, thickness = 1.dp)
             if (useSideChip) {
                 Row(
                     modifier = Modifier
@@ -297,10 +298,11 @@ fun FlavorAdaptiveBannerSlot(
                     Surface(
                         onClick = onHideAdsClicked,
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = androidx.compose.foundation.BorderStroke(0.75.dp, chrome.cardBorder)
                     ) {
                         Text(
-                            text = "24h Pro 체험",
+                            text = "Pro 체험",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
@@ -318,17 +320,18 @@ fun FlavorAdaptiveBannerSlot(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = if (adState.isTestMode) "AD · 테스트" else "AD",
+                        text = "광고",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Surface(
                         onClick = onHideAdsClicked,
                         shape = CircleShape,
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f)
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = androidx.compose.foundation.BorderStroke(0.75.dp, chrome.cardBorder)
                     ) {
                         Text(
-                            text = "24h Pro 체험",
+                            text = "Pro 체험",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,

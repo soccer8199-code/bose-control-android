@@ -85,7 +85,7 @@
             android:paddingStart="4dp"
             android:paddingEnd="4dp"
             android:singleLine="true"
-            android:text="투명"
+            android:text="주변"
             android:textColor="@color/widget_chip_inactive_text"
             android:textSize="11.5sp" />
 

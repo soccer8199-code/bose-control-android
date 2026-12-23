@@ -1,5 +1,6 @@
 package com.bosecontrol.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -17,6 +18,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bosecontrol.billing.ProUiState
+import com.bosecontrol.ui.theme.OneUiTheme
 import com.bosecontrol.ui.theme.OneUiTokens
 
 /**
@@ -34,6 +36,7 @@ fun QctapProPaywallSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val chrome = OneUiTheme.chrome
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -79,9 +82,9 @@ fun QctapProPaywallSheet(
                         ) {
                             Text(
                                 text = when {
-                                    proState.isPurchased -> "평생 활성"
-                                    proState.isTrialActive -> "24h 체험중"
-                                    else -> "1회 영구"
+                                    proState.isPurchased -> "사용 중"
+                                    proState.isTrialActive -> "체험 중"
+                                    else -> "평생 소장"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
@@ -95,7 +98,7 @@ fun QctapProPaywallSheet(
                         }
                     }
                     Text(
-                        text = "구독 없이 1회 결제로 평생 사용",
+                        text = "한 번 결제로 평생 사용 · 정기 구독 없음",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -106,7 +109,8 @@ fun QctapProPaywallSheet(
             if (!proState.hasProAccess && !triggeredFeatureLabel.isNullOrBlank()) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -117,11 +121,11 @@ fun QctapProPaywallSheet(
                         Icon(
                             Icons.Rounded.LockOpen,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
-                            text = "$triggeredFeatureLabel 기능은 QCTap Pro에서 잠금 해제됩니다.",
+                            text = "${triggeredFeatureLabel}은(는) Pro에서 사용할 수 있어요.",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.Medium,
                             color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -133,11 +137,11 @@ fun QctapProPaywallSheet(
             if (proState.isTrialActive && !proState.trialRemainingText.isNullOrBlank()) {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "현재 24시간 Pro 무료 체험 중 (${proState.trialRemainingText}). 마음에 드셨다면 1회 결제로 평생 유지하세요!",
+                        text = "Pro 무료 체험 중 · ${proState.trialRemainingText}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
@@ -148,7 +152,8 @@ fun QctapProPaywallSheet(
             // 4 Core Benefits Card
             Surface(
                 shape = RoundedCornerShape(22.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.48f),
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                border = BorderStroke(1.dp, chrome.cardBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -157,23 +162,23 @@ fun QctapProPaywallSheet(
                 ) {
                     ProBenefitRow(
                         icon = Icons.Rounded.Block,
-                        title = "모든 광고 영구 제거",
-                        subtitle = "하단 배너 없이 쾌적한 미니멀 화면 유지"
+                        title = "광고 없이 깔끔하게",
+                        subtitle = "앱 안의 모든 배너 광고 제거"
                     )
                     ProBenefitRow(
                         icon = Icons.Rounded.GraphicEq,
-                        title = "10밴드 정밀 EQ & 하만 타겟",
-                        subtitle = "31Hz~16kHz 0.5dB 스텝 · 8종 기본 + 무제한 커스텀 · 오토 프리앰프"
+                        title = "세부 10밴드 EQ",
+                        subtitle = "취향대로 섬세하게 음질 조절"
                     )
                     ProBenefitRow(
                         icon = Icons.Rounded.Widgets,
-                        title = "홈 화면 위젯(4×2·4×1) & 퀵세팅 타일",
-                        subtitle = "앱을 열지 않고 바탕화면에서 1탭 프리셋 & 캡슐 ANC 제어"
+                        title = "홈 화면 위젯 & 빠른 설정",
+                        subtitle = "앱을 열지 않고 바로 모드 전환"
                     )
                     ProBenefitRow(
                         icon = Icons.Rounded.Tune,
-                        title = "무제한 커스텀 프리셋 & 10밴드 자동 연동",
-                        subtitle = "상황별 프리셋 편집·덮어쓰기·신규 추가 및 10밴드 EQ 자동 매핑"
+                        title = "나만의 프리셋 만들기",
+                        subtitle = "상황별 설정을 자유롭게 편집·저장"
                     )
                 }
             }
@@ -200,7 +205,7 @@ fun QctapProPaywallSheet(
                         Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, modifier = Modifier.size(19.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "평생 잠금 해제 (${proState.ctaPriceText})",
+                            text = "평생 사용하기 · ${proState.ctaPriceText}",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold
                         )
@@ -219,9 +224,9 @@ fun QctapProPaywallSheet(
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = if (proState.isTrialActive) {
-                            "짧은 광고 1회 보고 24시간 체험 연장"
+                            "광고 보고 24시간 더 쓰기"
                         } else {
-                            "짧은 광고 1회 보고 24시간 Pro 무료 체험"
+                            "짧은 광고 보고 24시간 무료 체험"
                         },
                         style = MaterialTheme.typography.labelLarge,
                         fontWeight = FontWeight.SemiBold
@@ -246,7 +251,7 @@ fun QctapProPaywallSheet(
                         )
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "QCTap Pro 평생 라이선스 사용 중",
+                            text = "QCTap Pro 사용 중",
                             style = MaterialTheme.typography.labelLarge,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -262,7 +267,7 @@ fun QctapProPaywallSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextButton(onClick = onRestoreClick) {
-                    Text("구매 복원", style = MaterialTheme.typography.labelMedium)
+                    Text("구매 내역 복원", style = MaterialTheme.typography.labelMedium)
                 }
                 TextButton(onClick = onDismiss) {
                     Text(

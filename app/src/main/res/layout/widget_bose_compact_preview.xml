@@ -65,7 +65,7 @@
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:singleLine="true"
-            android:text="투명"
+            android:text="주변"
             android:textColor="@color/widget_chip_inactive_text"
             android:textSize="11.5sp" />
 

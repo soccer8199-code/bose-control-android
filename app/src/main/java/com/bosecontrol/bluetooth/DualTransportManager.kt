@@ -123,11 +123,11 @@ class DualTransportManager(private val context: Context) {
         )
     ): ConnectOutcome {
         if (!hasBluetoothPermissions()) {
-            return ConnectOutcome(null, emptyList(), "블루투스 연결 권한(BLUETOOTH_CONNECT)이 필요합니다.")
+            return ConnectOutcome(null, emptyList(), "블루투스 권한을 허용해 주세요.")
         }
         val adapter = bluetoothAdapter
         if (adapter == null || !adapter.isEnabled) {
-            return ConnectOutcome(null, emptyList(), "블루투스가 꺼져 있습니다.")
+            return ConnectOutcome(null, emptyList(), "블루투스를 켜 주세요.")
         }
 
         val allTraces = mutableListOf<ConnectionAttemptTrace>()
@@ -181,7 +181,7 @@ class DualTransportManager(private val context: Context) {
         return ConnectOutcome(
             transport = null,
             traces = allTraces,
-            errorMessage = "Bose 기기 연결 실패 (${policy.labelKo}). 전원이 켜져 있고 블루투스 페어링되어 있는지 확인하세요."
+            errorMessage = "기기에 연결하지 못했어요. 전원이 켜져 있는지 확인해 주세요."
         )
     }
 

@@ -216,7 +216,7 @@ object BoseWidgetUpdater {
             views.setViewVisibility(R.id.btn_toggle_spatial, if (showSpatial) View.VISIBLE else View.GONE)
             if (showSpatial) {
                 val spatialActive = proUnlocked && state.spatial.wireValue != 0
-                views.setTextViewText(R.id.btn_toggle_spatial, "몰입 ${state.spatial.shortLabelKo}")
+                views.setTextViewText(R.id.btn_toggle_spatial, "공간 ${state.spatial.widgetShortLabelKo}")
                 views.setInt(
                     R.id.btn_toggle_spatial,
                     "setBackgroundResource",
@@ -236,7 +236,7 @@ object BoseWidgetUpdater {
             views.setViewVisibility(R.id.btn_toggle_wind, if (showWind) View.VISIBLE else View.GONE)
             if (showWind) {
                 val windActive = proUnlocked && state.windBlock
-                views.setTextViewText(R.id.btn_toggle_wind, if (state.windBlock) "바람 ON" else "바람 OFF")
+                views.setTextViewText(R.id.btn_toggle_wind, "바람 차단")
                 views.setInt(
                     R.id.btn_toggle_wind,
                     "setBackgroundResource",
@@ -360,9 +360,8 @@ object BoseWidgetUpdater {
     ) {
         val clamped = AncBarLogic.clampAnc(ancLevel)
         val readout = when {
-            !proUnlocked -> "PRO"
-            ancControlType == AncControlType.ANR_1_6 ->
-                if (compactAncLabel) anrMode.shortLabelKo else "ANR ${anrMode.shortLabelKo}"
+            !proUnlocked -> "Pro"
+            ancControlType == AncControlType.ANR_1_6 -> anrMode.shortLabelKo
             else -> WidgetLayoutPolicy.formatWidgetAncValue(clamped, compact = compactAncLabel)
         }
         views.setTextViewText(R.id.txt_anc_value, readout)

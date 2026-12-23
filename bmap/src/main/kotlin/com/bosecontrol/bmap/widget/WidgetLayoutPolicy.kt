@@ -83,7 +83,7 @@ object WidgetLayoutPolicy {
 
     fun formatWidgetAncValue(ancLevel: Int, compact: Boolean): String {
         val c = AncBarLogic.clampAnc(ancLevel)
-        return if (compact) "$c" else "ANC $c"
+        return if (compact) "$c" else "노캔 $c"
     }
 
     fun formatCompactPresetLabel(presetId: String, shortName: String): String {
@@ -94,8 +94,8 @@ object WidgetLayoutPolicy {
             BuiltInPresets.ID_FOCUS -> "집중"
             BuiltInPresets.ID_CINEMA -> "영화"
             BuiltInPresets.ID_WALK_SUBWAY -> "이동"
-            BuiltInPresets.ID_CAFE -> "대화"
-            BuiltInPresets.ID_AWARE -> "투명"
+            BuiltInPresets.ID_CAFE -> "카페"
+            BuiltInPresets.ID_AWARE -> "주변"
             else -> trimmed.take(4).ifEmpty { "프리셋" }
         }
     }

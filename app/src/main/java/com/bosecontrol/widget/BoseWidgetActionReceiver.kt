@@ -53,7 +53,7 @@ class BoseWidgetActionReceiver : BroadcastReceiver() {
                         windBlock = mapped == AnrMode.WIND,
                         activePresetId = null,
                         activePresetName = null,
-                        statusBadge = "ANR ${mapped.shortLabelKo}",
+                        statusBadge = "노캔 ${mapped.shortLabelKo}",
                         isBusy = true
                     )
                 } else {
@@ -61,7 +61,7 @@ class BoseWidgetActionReceiver : BroadcastReceiver() {
                         ancLevel = lvl,
                         activePresetId = null,
                         activePresetName = null,
-                        statusBadge = "ANC $lvl",
+                        statusBadge = "노캔 $lvl",
                         isBusy = true
                     )
                 }
@@ -78,7 +78,7 @@ class BoseWidgetActionReceiver : BroadcastReceiver() {
                         windBlock = nextMode == AnrMode.WIND,
                         activePresetId = null,
                         activePresetName = null,
-                        statusBadge = "ANR ${nextMode.shortLabelKo}",
+                        statusBadge = "노캔 ${nextMode.shortLabelKo}",
                         isBusy = true
                     )
                 } else {
@@ -91,7 +91,7 @@ class BoseWidgetActionReceiver : BroadcastReceiver() {
                         ancLevel = target,
                         activePresetId = null,
                         activePresetName = null,
-                        statusBadge = "ANC $target",
+                        statusBadge = "노캔 $target",
                         isBusy = true
                     )
                 }

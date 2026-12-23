@@ -4,9 +4,11 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -47,6 +49,7 @@ import com.bosecontrol.bmap.preset.TenBandEqPreset
 import com.bosecontrol.bmap.preset.TenBandEqSettings
 import com.bosecontrol.bmap.preset.TenBandEqSpec
 import com.bosecontrol.bmap.protocol.EqCurveMath
+import com.bosecontrol.ui.theme.OneUiTheme
 import com.bosecontrol.ui.theme.OneUiTokens
 import com.bosecontrol.ui.theme.tabular
 import java.util.UUID
@@ -68,9 +71,11 @@ fun OneUiEqModeSegmentedSwitch(
     modifier: Modifier = Modifier
 ) {
     val haptic = LocalHapticFeedback.current
+    val chrome = OneUiTheme.chrome
     Surface(
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, chrome.cardBorder),
         modifier = modifier
             .fillMaxWidth()
             .height(44.dp)
@@ -83,7 +88,7 @@ fun OneUiEqModeSegmentedSwitch(
             verticalAlignment = Alignment.CenterVertically
         ) {
             EqModeTab(
-                label = "헤드폰 3밴드",
+                label = "간편 3밴드",
                 isSelected = selected == EqPanelMode.HEADPHONE_3_BAND,
                 showActiveDot = false,
                 onClick = {
@@ -93,7 +98,7 @@ fun OneUiEqModeSegmentedSwitch(
                 modifier = Modifier.weight(1f)
             )
             EqModeTab(
-                label = "정밀 10밴드",
+                label = "세부 10밴드",
                 isSelected = selected == EqPanelMode.PRECISION_10_BAND,
                 showActiveDot = tenBandActive,
                 onClick = {
@@ -176,21 +181,25 @@ fun OneUiTenBandCurveVisualizer(
         animated
     }
 
+    val chrome = OneUiTheme.chrome
     val primary = if (enabled) {
         MaterialTheme.colorScheme.primary
     } else {
-        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
     }
     val surfaceColor = MaterialTheme.colorScheme.surface
-    val guideColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.24f)
-    val subtleBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f)
+    val majorGuideColor = chrome.chartGridMajor
+    val minorGuideColor = chrome.chartGridMinor
+    val subtleBg = chrome.chartBackground
     val axisTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+    val chartShape = RoundedCornerShape(20.dp)
 
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(chartShape)
             .background(subtleBg)
+            .border(1.dp, chrome.cardBorder, chartShape)
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -228,14 +237,14 @@ fun OneUiTenBandCurveVisualizer(
                     onDrawBehind {
                         listOf(topY, plusSixY, minusSixY, bottomY).forEach { y ->
                             drawLine(
-                                color = guideColor.copy(alpha = 0.14f),
+                                color = minorGuideColor,
                                 start = Offset(0f, y),
                                 end = Offset(w, y),
                                 strokeWidth = guidePx
                             )
                         }
                         drawLine(
-                            color = guideColor,
+                            color = majorGuideColor,
                             start = Offset(0f, zeroY),
                             end = Offset(w, zeroY),
                             strokeWidth = zeroPx,
@@ -247,7 +256,7 @@ fun OneUiTenBandCurveVisualizer(
 
                         anchors.forEach { pt ->
                             drawLine(
-                                color = guideColor.copy(alpha = 0.10f),
+                                color = minorGuideColor.copy(alpha = 0.65f),
                                 start = Offset(pt.x * w, topY),
                                 end = Offset(pt.x * w, bottomY),
                                 strokeWidth = guidePx
@@ -395,14 +404,16 @@ private fun VerticalBandCapsuleFader(
     // 1:1 finger-locked response during drag; crisp spring on preset jump
     val displayGain = if (isDragging) liveGain else animGain
 
-    val trackColor = MaterialTheme.colorScheme.surfaceVariant
+    val chrome = OneUiTheme.chrome
+    val trackColor = chrome.trackStrong
     val activeColor = if (enabled) {
         MaterialTheme.colorScheme.primary
     } else {
-        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.62f)
     }
-    val centerMark = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.36f)
+    val centerMark = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.46f)
     val thumbInner = MaterialTheme.colorScheme.surface
+    val faderShape = RoundedCornerShape(15.dp)
 
     Column(
         modifier = modifier,
@@ -426,8 +437,9 @@ private fun VerticalBandCapsuleFader(
             modifier = Modifier
                 .width(30.dp)
                 .height(148.dp)
-                .clip(RoundedCornerShape(15.dp))
+                .clip(faderShape)
                 .background(trackColor)
+                .border(0.75.dp, chrome.cardBorder, faderShape)
                 .onSizeChanged { barSize = it }
                 .pointerInput(Unit) {
                     detectTapGestures { offset ->
@@ -556,6 +568,7 @@ fun TenBandPrecisionEqPanel(
     onResetFlat: () -> Unit,
     onRestoreDefaults: () -> Unit
 ) {
+    val chrome = OneUiTheme.chrome
     val effectivePreamp = settings.effectivePreampDb(autoPreamp, manualPreampDb)
     val selectedPreset = presets.firstOrNull { it.id == activePresetId }
 
@@ -571,7 +584,7 @@ fun TenBandPrecisionEqPanel(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = "정밀 10밴드 DSP",
+                    text = "세부 이퀄라이저",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -581,7 +594,8 @@ fun TenBandPrecisionEqPanel(
                         is EqEngineStatus.Active -> MaterialTheme.colorScheme.secondaryContainer
                         is EqEngineStatus.AttachFailed, is EqEngineStatus.UnsupportedApi -> MaterialTheme.colorScheme.errorContainer
                         EqEngineStatus.Disabled -> MaterialTheme.colorScheme.surfaceVariant
-                    }
+                    },
+                    border = if (engineStatus is EqEngineStatus.Disabled) BorderStroke(0.75.dp, chrome.cardBorder) else null
                 ) {
                     Text(
                         text = engineStatus.shortLabelKo(),
@@ -597,7 +611,7 @@ fun TenBandPrecisionEqPanel(
                 }
             }
             Text(
-                text = "31Hz~16kHz · 0.5 dB 스텝 (Android 기기 적용)",
+                text = "이 기기에서 재생되는 소리에 적용돼요",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -616,7 +630,7 @@ fun TenBandPrecisionEqPanel(
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = "DynamicsProcessing 부착 실패: ${engineStatus.reason}",
+                text = "이 기기에서는 세부 EQ를 켤 수 없어요.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -624,11 +638,12 @@ fun TenBandPrecisionEqPanel(
         }
     }
 
-    // Samsung EQ / Dolby Atmos overlap notice chip when enabled
+    // Device EQ overlap notice chip when enabled
     if (enabled) {
         Surface(
             shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            border = BorderStroke(0.75.dp, chrome.cardBorder),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -643,7 +658,7 @@ fun TenBandPrecisionEqPanel(
                     modifier = Modifier.size(14.dp)
                 )
                 Text(
-                    text = "삼성 기본 EQ / Dolby Atmos와 중복 적용될 수 있습니다.",
+                    text = "기기 기본 EQ와 함께 켜면 소리가 달라질 수 있어요.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -651,7 +666,7 @@ fun TenBandPrecisionEqPanel(
         }
     }
 
-    // Auto Preamp + Live Preamp Readout + Limiter compact control bar
+    // Sound protection + Live compensation readout + Limiter compact control bar
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -660,7 +675,7 @@ fun TenBandPrecisionEqPanel(
         FilterChip(
             selected = autoPreamp,
             onClick = { onAutoPreampChange(!autoPreamp) },
-            label = { Text("오토 프리앰프", maxLines = 1) },
+            label = { Text("음질 보호", maxLines = 1) },
             leadingIcon = if (autoPreamp) {
                 { Icon(Icons.Rounded.Shield, contentDescription = null, modifier = Modifier.size(15.dp)) }
             } else null
@@ -668,15 +683,16 @@ fun TenBandPrecisionEqPanel(
         FilterChip(
             selected = limiterEnabled,
             onClick = { onLimiterChange(!limiterEnabled) },
-            label = { Text("리미터", maxLines = 1) }
+            label = { Text("최대음 제한", maxLines = 1) }
         )
         Spacer(Modifier.weight(1f))
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            border = BorderStroke(0.75.dp, chrome.cardBorder)
         ) {
             Text(
-                text = "Preamp ${TenBandEqSpec.formatDb(effectivePreamp)} dB",
+                text = "보정 ${TenBandEqSpec.formatDb(effectivePreamp)} dB",
                 style = MaterialTheme.typography.labelSmall.tabular(),
                 fontWeight = FontWeight.Bold,
                 color = if (effectivePreamp < 0f) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -685,7 +701,7 @@ fun TenBandPrecisionEqPanel(
         }
     }
 
-    // Manual Preamp slider when Auto Preamp is OFF
+    // Manual compensation slider when Sound Protection is OFF
     if (!autoPreamp) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -693,7 +709,7 @@ fun TenBandPrecisionEqPanel(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                "수동 프리앰프",
+                "음량 보정",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -730,7 +746,7 @@ fun TenBandPrecisionEqPanel(
                 targetValue = if (isSelected) {
                     MaterialTheme.colorScheme.primary
                 } else {
-                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+                    MaterialTheme.colorScheme.surfaceVariant
                 },
                 animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                 label = "eq10Chip_${preset.id}"
@@ -749,6 +765,7 @@ fun TenBandPrecisionEqPanel(
                 shape = CircleShape,
                 color = chipBg,
                 contentColor = chipFg,
+                border = if (!isSelected) BorderStroke(0.75.dp, chrome.cardBorder) else null,
                 modifier = Modifier
                     .clip(CircleShape)
                     .combinedClickable(
@@ -774,7 +791,7 @@ fun TenBandPrecisionEqPanel(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
-            text = selectedPreset?.subtitle ?: "사용자 커스텀 10밴드 곡선 (프리셋 길게 눌러 편집)",
+            text = selectedPreset?.subtitle ?: "직접 조절 중 · 프리셋을 길게 눌러 편집",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -803,7 +820,7 @@ fun TenBandPrecisionEqPanel(
         ) {
             Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(3.dp))
-            Text("새 프리셋", style = MaterialTheme.typography.labelMedium)
+            Text("저장", style = MaterialTheme.typography.labelMedium)
         }
         if (selectedPreset != null) {
             OutlinedButton(
@@ -819,14 +836,14 @@ fun TenBandPrecisionEqPanel(
             onClick = onResetFlat,
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
         ) {
-            Text("플랫", style = MaterialTheme.typography.labelMedium)
+            Text("모두 0", style = MaterialTheme.typography.labelMedium)
         }
         TextButton(
             onClick = onRestoreDefaults,
             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
         ) {
             Text(
-                "초기화",
+                "기본 복원",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -881,7 +898,7 @@ fun TenBandPresetEditorSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (initial == null) "새 10밴드 EQ 프리셋 저장" else "10밴드 프리셋 편집",
+                    text = if (initial == null) "새 세부 EQ 저장" else "세부 EQ 편집",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -890,7 +907,7 @@ fun TenBandPresetEditorSheet(
                     shape = CircleShape,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 5.dp)
                 ) {
-                    Text("현재 곡선 불러오기", style = MaterialTheme.typography.labelSmall)
+                    Text("현재 값 적용", style = MaterialTheme.typography.labelSmall)
                 }
             }
 
@@ -911,7 +928,7 @@ fun TenBandPresetEditorSheet(
             OutlinedTextField(
                 value = subtitle,
                 onValueChange = { subtitle = it },
-                label = { Text("메모 / 설명") },
+                label = { Text("설명 (선택)") },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -949,7 +966,7 @@ fun TenBandPresetEditorSheet(
                             TenBandEqPreset(
                                 id = initial?.id ?: "eq10_custom_${UUID.randomUUID().toString().take(8)}",
                                 name = name.trim(),
-                                subtitle = subtitle.trim().ifBlank { "사용자 10밴드 프리셋" },
+                                subtitle = subtitle.trim().ifBlank { "내 EQ" },
                                 settings = editedSettings.normalized(),
                                 isBuiltIn = initial?.isBuiltIn ?: false
                             )

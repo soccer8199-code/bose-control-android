@@ -1,5 +1,6 @@
 package com.bosecontrol.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -25,6 +26,7 @@ import com.bosecontrol.bmap.protocol.HeadphoneMode
 import com.bosecontrol.bmap.protocol.SpatialMode
 import com.bosecontrol.bmap.transport.LinkPolicy
 import com.bosecontrol.data.BondedDeviceItem
+import com.bosecontrol.ui.theme.OneUiTheme
 import com.bosecontrol.ui.theme.OneUiTokens
 import com.bosecontrol.ui.theme.tabular
 import java.util.UUID
@@ -76,7 +78,7 @@ fun SituationPresetEditorSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (initial == null) "새 상황별 프리셋" else "프리셋 편집",
+                    text = if (initial == null) "새 프리셋" else "프리셋 편집",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -93,7 +95,7 @@ fun SituationPresetEditorSheet(
                     shape = CircleShape,
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                 ) {
-                    Text("현재 설정 불러오기", style = MaterialTheme.typography.labelMedium)
+                    Text("현재 값 적용", style = MaterialTheme.typography.labelMedium)
                 }
             }
 
@@ -109,8 +111,8 @@ fun SituationPresetEditorSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(
                     value = shortName,
-                    onValueChange = { shortName = it.take(6) },
-                    label = { Text("위젯 짧은 이름") },
+                    onValueChange = { shortName = it.take(4) },
+                    label = { Text("위젯 이름") },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.weight(0.45f)
@@ -118,7 +120,7 @@ fun SituationPresetEditorSheet(
                 OutlinedTextField(
                     value = description,
                     onValueChange = { description = it },
-                    label = { Text("설명") },
+                    label = { Text("한 줄 설명") },
                     singleLine = true,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.weight(0.55f)
@@ -130,7 +132,7 @@ fun SituationPresetEditorSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("노이즈 캔슬링 (ANC)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Text("노이즈 캔슬링", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 Text(
                     "$ancLevel / 10",
                     style = MaterialTheme.typography.titleMedium.tabular(),
@@ -145,12 +147,12 @@ fun SituationPresetEditorSheet(
                 height = 46.dp
             )
 
-            Text("몰입 오디오", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Text("공간 음향", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             OneUiSpatialSegmentedPill(selected = spatial, onSelect = { spatial = it })
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
                 OneUiTogglePill(
-                    title = "바람 차단",
+                    title = "바람 소리 줄이기",
                     subtitle = "꺼짐",
                     checked = windBlock,
                     icon = Icons.Rounded.Air,
@@ -158,7 +160,7 @@ fun SituationPresetEditorSheet(
                     modifier = Modifier.weight(1f)
                 )
                 OneUiTogglePill(
-                    title = "ActiveSense",
+                    title = "큰 소리 자동 조절",
                     subtitle = "꺼짐",
                     checked = activeSense,
                     icon = Icons.Rounded.Hearing,
@@ -174,7 +176,7 @@ fun SituationPresetEditorSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("3밴드 EQ", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                Text("간편 EQ", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
                 Text(
                     EqSettings(bass, mid, treble).formatCompact(),
                     style = MaterialTheme.typography.labelLarge.tabular(),
@@ -190,7 +192,7 @@ fun SituationPresetEditorSheet(
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    "연동 10밴드 정밀 EQ (스위치 ON 시 자동 적용)",
+                    "함께 적용할 세부 EQ",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -199,7 +201,7 @@ fun SituationPresetEditorSheet(
                         FilterChip(
                             selected = linkedTenBandId == null,
                             onClick = { linkedTenBandId = null },
-                            label = { Text("연동 안 함") }
+                            label = { Text("사용 안 함") }
                         )
                     }
                     items(tenBandPresets, key = { it.id }) { p10 ->
@@ -249,7 +251,7 @@ fun SituationPresetEditorSheet(
                                 name = trimmed,
                                 shortName = short,
                                 iconKey = initial?.iconKey ?: "custom",
-                                description = description.trim().ifBlank { "사용자 프리셋" },
+                                description = description.trim().ifBlank { "내 프리셋" },
                                 ancLevel = ancLevel,
                                 modeHint = modeHint,
                                 windBlock = windBlock,
@@ -302,7 +304,7 @@ fun EqPresetEditorSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (initial == null) "현재 EQ 프리셋 저장" else "EQ 프리셋 편집",
+                text = if (initial == null) "새 EQ 저장" else "EQ 편집",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -312,7 +314,7 @@ fun EqPresetEditorSheet(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("EQ 프리셋 이름") },
+                label = { Text("이름") },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -320,7 +322,7 @@ fun EqPresetEditorSheet(
             OutlinedTextField(
                 value = subtitle,
                 onValueChange = { subtitle = it },
-                label = { Text("메모 / 설명") },
+                label = { Text("설명 (선택)") },
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -356,7 +358,7 @@ fun EqPresetEditorSheet(
                             EqPreset(
                                 id = initial?.id ?: "eq_custom_${UUID.randomUUID().toString().take(8)}",
                                 name = name.trim(),
-                                subtitle = subtitle.trim().ifBlank { "사용자 커스텀 EQ" },
+                                subtitle = subtitle.trim().ifBlank { "내 EQ" },
                                 eq = EqSettings(bass, mid, treble).clamped(),
                                 tip = initial?.tip,
                                 isBuiltIn = initial?.isBuiltIn ?: false
@@ -383,6 +385,7 @@ fun DevicePickerSheet(
     onDismiss: () -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val chrome = OneUiTheme.chrome
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -404,11 +407,11 @@ fun DevicePickerSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("기기 선택 및 연결 방식", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                TextButton(onClick = onRefreshBonded) { Text("목록 갱신") }
+                Text("기기 선택", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                TextButton(onClick = onRefreshBonded) { Text("새로고침") }
             }
 
-            Text("연결 방식 (Link Policy)", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Text("연결 방식", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                 LinkPolicy.entries.forEach { policy ->
                     FilterChip(
@@ -427,10 +430,10 @@ fun DevicePickerSheet(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
-            Text("페어링된 블루투스 기기", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+            Text("등록된 블루투스 기기", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
             if (bondedDevices.isEmpty()) {
                 Text(
-                    "페어링된 기기가 없거나 블루투스 권한이 필요합니다.",
+                    "연결할 수 있는 기기가 없어요. 블루투스 설정을 확인해 주세요.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -446,8 +449,16 @@ fun DevicePickerSheet(
                         color = if (selected) {
                             MaterialTheme.colorScheme.primaryContainer
                         } else {
-                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            MaterialTheme.colorScheme.surfaceVariant
                         },
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                            } else {
+                                chrome.cardBorder
+                            }
+                        ),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Row(

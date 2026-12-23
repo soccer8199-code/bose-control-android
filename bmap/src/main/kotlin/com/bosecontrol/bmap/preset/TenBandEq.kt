@@ -115,57 +115,57 @@ object BuiltInTenBandPresets {
     val defaults: List<TenBandEqPreset> = listOf(
         TenBandEqPreset(
             id = ID_FLAT,
-            name = "원음 플랫",
-            subtitle = "보정 없는 기준 10밴드 플랫",
+            name = "기본",
+            subtitle = "조절 없는 원래 소리",
             settings = TenBandEqSettings.of(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f),
             isBuiltIn = true
         ),
         TenBandEqPreset(
             id = ID_HARMAN,
-            name = "하만 타겟 보정",
-            subtitle = "AutoEQ/RTINGS 기반 QC Ultra V자 튜닝 보정",
+            name = "밸런스 (추천)",
+            subtitle = "저음과 고음의 균형을 맞춘 소리",
             settings = TenBandEqSettings.of(-4.0f, -3.5f, -2.0f, -0.5f, 0.0f, 1.5f, 3.0f, 2.5f, -1.0f, -2.5f),
             isBuiltIn = true
         ),
         TenBandEqPreset(
             id = ID_BUS_RUMBLE,
-            name = "버스 저주파 핀셋 컷",
-            subtitle = "버스 엔진·노면 31~125Hz 집중 감쇄",
+            name = "울림 줄이기",
+            subtitle = "차량·엔진 소리의 웅웅거림 감소",
             settings = TenBandEqSettings.of(-5.5f, -4.5f, -2.5f, -0.5f, 0.0f, 0.5f, 1.5f, 1.0f, 0.0f, 0.5f),
             isBuiltIn = true
         ),
         TenBandEqPreset(
             id = ID_VOCAL,
-            name = "보컬·팟캐스트",
-            subtitle = "대사·보컬 명료도 극대화, 8kHz 치찰음 완화",
+            name = "목소리",
+            subtitle = "보컬과 대사를 또렷하게",
             settings = TenBandEqSettings.of(-3.0f, -2.0f, -1.0f, 0.0f, 1.0f, 2.5f, 3.5f, 2.0f, -0.5f, -1.0f),
             isBuiltIn = true
         ),
         TenBandEqPreset(
             id = ID_CINEMA,
-            name = "시네마·OTT",
-            subtitle = "저역 타격감과 대사 전달력 균형 강화",
+            name = "영화",
+            subtitle = "박진감 있는 저음과 선명한 대사",
             settings = TenBandEqSettings.of(2.5f, 2.0f, 0.5f, -0.5f, 0.5f, 2.0f, 2.5f, 1.5f, 0.5f, 0.0f),
             isBuiltIn = true
         ),
         TenBandEqPreset(
             id = ID_PUNCH,
-            name = "팝·힙합·EDM 펀치",
-            subtitle = "오토 프리앰프로 왜곡 없는 펀치감",
+            name = "강한 저음",
+            subtitle = "비트와 타격감을 생생하게",
             settings = TenBandEqSettings.of(3.5f, 3.0f, 1.5f, -0.5f, -1.0f, 0.5f, 1.5f, 2.0f, 1.5f, 1.0f),
             isBuiltIn = true
         ),
         TenBandEqPreset(
             id = ID_ACOUSTIC,
-            name = "어쿠스틱·클래식",
-            subtitle = "현악·공간감 개방과 자연스러운 배음",
+            name = "어쿠스틱",
+            subtitle = "악기 소리를 맑고 넓게",
             settings = TenBandEqSettings.of(-1.5f, -1.0f, -0.5f, 0.0f, 0.5f, 1.0f, 1.5f, 2.0f, 1.5f, 2.0f),
             isBuiltIn = true
         ),
         TenBandEqPreset(
             id = ID_LATE_NIGHT,
-            name = "심야 저볼륨",
-            subtitle = "작은 볼륨에서 등청감 밸런스 보정",
+            name = "밤에 듣기",
+            subtitle = "작은 볼륨에서도 또렷하게",
             settings = TenBandEqSettings.of(3.0f, 2.0f, 0.5f, -0.5f, 0.0f, 0.5f, 1.0f, 1.5f, 2.0f, 1.5f),
             isBuiltIn = true
         )

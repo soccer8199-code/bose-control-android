@@ -8,9 +8,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -52,6 +54,7 @@ import com.bosecontrol.bmap.protocol.EqCurveMath
 import com.bosecontrol.bmap.protocol.EqSettings
 import com.bosecontrol.bmap.protocol.SpatialMode
 import com.bosecontrol.bmap.protocol.UniversalPresetAdapter
+import com.bosecontrol.bmap.theme.ThemeMode
 import com.bosecontrol.bmap.transport.LinkPolicy
 import com.bosecontrol.bmap.transport.TransportKind
 import com.bosecontrol.bmap.update.ReleaseMetadata
@@ -59,15 +62,16 @@ import com.bosecontrol.bmap.update.UpdateUiState
 import com.bosecontrol.data.BoseControllerRepository
 import com.bosecontrol.data.HeadphoneUiState
 import com.bosecontrol.ui.components.*
+import com.bosecontrol.ui.theme.OneUiTheme
 import com.bosecontrol.ui.theme.OneUiTokens
 import com.bosecontrol.ui.theme.tabular
 import com.bosecontrol.update.AppUpdateHost
 import kotlinx.coroutines.launch
 
 private enum class CompactTab(val label: String, val icon: ImageVector) {
-    CONTROL("컨트롤", Icons.Rounded.Headphones),
-    EQ("사운드 EQ", Icons.Rounded.GraphicEq),
-    DEVICE("기기·진단", Icons.Rounded.Tune)
+    CONTROL("홈", Icons.Rounded.Headphones),
+    EQ("사운드", Icons.Rounded.GraphicEq),
+    DEVICE("설정", Icons.Rounded.Tune)
 }
 
 @Composable
@@ -112,59 +116,59 @@ fun BoseControlApp(
 
     // Shared Pro-gated actions (github flavor is always unlocked; play Free users see clean One UI 7 Paywall)
     val gatedAddPreset: () -> Unit = {
-        if (proUnlocked) showAddPresetSheet = true else openPaywall("커스텀 프리셋 추가")
+        if (proUnlocked) showAddPresetSheet = true else openPaywall("나만의 프리셋 추가")
     }
     val gatedEditPreset: (SituationPreset) -> Unit = { preset ->
-        if (proUnlocked) editingPreset = preset else openPaywall("프리셋 편집 · 10밴드 자동 연동")
+        if (proUnlocked) editingPreset = preset else openPaywall("프리셋 편집")
     }
     val gatedOverwritePreset: (String) -> Unit = { id ->
         if (proUnlocked) {
             repository.overwriteSituationPresetWithCurrent(id)
-            scope.launch { snackbarHostState.showSnackbar("현재 설정으로 덮어쓰기 완료") }
+            scope.launch { snackbarHostState.showSnackbar("현재 설정으로 저장했어요") }
         } else {
-            openPaywall("커스텀 프리셋 덮어쓰기")
+            openPaywall("프리셋 수정")
         }
     }
     val gatedSaveCurrentEq: () -> Unit = {
-        if (proUnlocked) showAddEqSheet = true else openPaywall("커스텀 EQ 프리셋 저장")
+        if (proUnlocked) showAddEqSheet = true else openPaywall("나만의 EQ 저장")
     }
     val gatedEditEqPreset: (EqPreset) -> Unit = { preset ->
-        if (proUnlocked) editingEqPreset = preset else openPaywall("커스텀 EQ 프리셋 편집")
+        if (proUnlocked) editingEqPreset = preset else openPaywall("EQ 프리셋 편집")
     }
     val gatedTenBandEnabled: (Boolean) -> Unit = { enabled ->
-        if (!enabled || proUnlocked) repository.setTenBandEnabled(enabled) else openPaywall("10밴드 정밀 EQ")
+        if (!enabled || proUnlocked) repository.setTenBandEnabled(enabled) else openPaywall("세부 10밴드 EQ")
     }
     val gatedTenBandAutoPreamp: (Boolean) -> Unit = { enabled ->
-        if (proUnlocked) repository.setTenBandAutoPreamp(enabled) else openPaywall("10밴드 정밀 EQ")
+        if (proUnlocked) repository.setTenBandAutoPreamp(enabled) else openPaywall("세부 10밴드 EQ")
     }
     val gatedTenBandManualPreamp: (Float) -> Unit = { db ->
-        if (proUnlocked) repository.setTenBandManualPreamp(db) else openPaywall("10밴드 정밀 EQ")
+        if (proUnlocked) repository.setTenBandManualPreamp(db) else openPaywall("세부 10밴드 EQ")
     }
     val gatedTenBandLimiter: (Boolean) -> Unit = { enabled ->
-        if (proUnlocked) repository.setTenBandLimiterEnabled(enabled) else openPaywall("10밴드 정밀 EQ")
+        if (proUnlocked) repository.setTenBandLimiterEnabled(enabled) else openPaywall("세부 10밴드 EQ")
     }
     val gatedTenBandBandChanged: (Int, Float) -> Unit = { idx, db ->
-        if (proUnlocked) repository.updateTenBandSingleBand(idx, db) else openPaywall("10밴드 정밀 EQ")
+        if (proUnlocked) repository.updateTenBandSingleBand(idx, db) else openPaywall("세부 10밴드 EQ")
     }
     val gatedSelectTenBandPreset: (TenBandEqPreset) -> Unit = { preset ->
-        if (proUnlocked) repository.applyTenBandPreset(preset) else openPaywall("10밴드 정밀 EQ")
+        if (proUnlocked) repository.applyTenBandPreset(preset) else openPaywall("세부 10밴드 EQ")
     }
     val gatedEditTenBandPreset: (TenBandEqPreset) -> Unit = { preset ->
-        if (proUnlocked) editingTenBandPreset = preset else openPaywall("10밴드 커스텀 프리셋 편집")
+        if (proUnlocked) editingTenBandPreset = preset else openPaywall("세부 EQ 편집")
     }
     val gatedSaveNewTenBandPreset: () -> Unit = {
-        if (proUnlocked) showAddTenBandSheet = true else openPaywall("10밴드 커스텀 프리셋 저장")
+        if (proUnlocked) showAddTenBandSheet = true else openPaywall("세부 EQ 저장")
     }
     val gatedOverwriteTenBandPreset: (String) -> Unit = { id ->
         if (proUnlocked) {
             repository.overwriteTenBandPresetWithCurrent(id)
-            scope.launch { snackbarHostState.showSnackbar("현재 10밴드 곡선으로 덮어쓰기 완료") }
+            scope.launch { snackbarHostState.showSnackbar("현재 EQ 설정으로 저장했어요") }
         } else {
-            openPaywall("10밴드 커스텀 프리셋 덮어쓰기")
+            openPaywall("세부 EQ 수정")
         }
     }
     val gatedResetTenBandFlat: () -> Unit = {
-        if (proUnlocked) repository.resetTenBandToFlat() else openPaywall("10밴드 정밀 EQ")
+        if (proUnlocked) repository.resetTenBandToFlat() else openPaywall("세부 10밴드 EQ")
     }
 
     LaunchedEffect(pendingPaywallFeature) {
@@ -201,11 +205,11 @@ fun BoseControlApp(
             containerColor = MaterialTheme.colorScheme.background,
             topBar = {
                 OneUiAiryHeader(
-                    profileBadge = state.resolvedProfile.shortBadge,
                     isBusy = state.isBusy || state.isConnecting,
                     connected = state.connected,
                     proState = proState,
                     onProClick = { openPaywall(null) },
+                    showUpdateButton = updateHost.supportsInAppApkInstall,
                     updateState = updateState,
                     onUpdateClick = { updateHost.onTopBarUpdateClicked() },
                     onDeviceClick = {
@@ -228,7 +232,7 @@ fun BoseControlApp(
                     FlavorAdaptiveBannerSlot(
                         adState = adState,
                         hasProAccess = proState.hasProAccess,
-                        onHideAdsClicked = { openPaywall("광고 영구 제거 · 24시간 Pro 체험") },
+                        onHideAdsClicked = { openPaywall("광고 제거") },
                         modifier = if (isExpanded) Modifier.navigationBarsPadding() else Modifier
                     )
                     if (!isExpanded) {
@@ -273,157 +277,8 @@ fun BoseControlApp(
                                 .padding(top = 6.dp, bottom = 28.dp),
                             verticalArrangement = Arrangement.spacedBy(16.dp)
                         ) {
-                            HeroDeviceCard(
-                                state = state,
-                                onConnect = { scope.launch { repository.ensureConnected() } },
-                                onDisconnect = { scope.launch { repository.disconnect() } },
-                                onRefresh = { scope.launch { repository.refreshStatus() } },
-                                onOpenDevicePicker = {
-                                    repository.refreshBondedDevices()
-                                    showDevicePickerSheet = true
-                                }
-                            )
-                            AncAndSpatialControlCard(
-                                state = state,
-                                onAncCommit = { lvl ->
-                                    repository.submitAncLevel(lvl) { err ->
-                                        scope.launch { snackbarHostState.showSnackbar(err) }
-                                    }
-                                },
-                                onAnrSelect = { mode ->
-                                    repository.submitAnrMode(mode) { err ->
-                                        scope.launch { snackbarHostState.showSnackbar(err) }
-                                    }
-                                },
-                                onAncToggle = { on ->
-                                    repository.submitAncToggle(on) { err ->
-                                        scope.launch { snackbarHostState.showSnackbar(err) }
-                                    }
-                                },
-                                onSpatialSelect = { mode ->
-                                    repository.submitSpatialMode(mode) { err ->
-                                        scope.launch { snackbarHostState.showSnackbar(err) }
-                                    }
-                                },
-                                onWindToggle = { on ->
-                                    repository.submitWindBlock(on) { err ->
-                                        scope.launch { snackbarHostState.showSnackbar(err) }
-                                    }
-                                },
-                                onActiveSenseToggle = { on ->
-                                    repository.submitActiveSense(on) { err ->
-                                        scope.launch { snackbarHostState.showSnackbar(err) }
-                                    }
-                                }
-                            )
-                            SituationPresetsSection(
-                                state = state,
-                                columns = 3,
-                                proUnlocked = proUnlocked,
-                                onApply = { p ->
-                                    repository.submitSituationPreset(p) { err ->
-                                        scope.launch { snackbarHostState.showSnackbar(err) }
-                                    }
-                                },
-                                onOverwriteCurrent = gatedOverwritePreset,
-                                onEdit = gatedEditPreset,
-                                onAdd = gatedAddPreset,
-                                onRestoreDefaults = { repository.restoreDefaultSituationPresets() }
-                            )
-                        }
-
-                        Column(
-                            modifier = Modifier
-                                .weight(0.95f)
-                                .fillMaxHeight()
-                                .verticalScroll(rememberScrollState())
-                                .padding(top = 6.dp, bottom = 28.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            SoundEqSection(
-                                state = state,
-                                eqPanelMode = eqPanelMode,
-                                proUnlocked = proUnlocked,
-                                onOpenProPaywall = { openPaywall("10밴드 정밀 EQ") },
-                                onEqPanelModeChange = { eqPanelMode = it },
-                                onApplyEq = { eq, id ->
-                                    repository.submitEq(eq, id) { err ->
-                                        scope.launch { snackbarHostState.showSnackbar(err) }
-                                    }
-                                },
-                                onSaveCurrentEq = gatedSaveCurrentEq,
-                                onEditEqPreset = gatedEditEqPreset,
-                                onRestoreDefaults = { repository.restoreDefaultEqPresets() },
-                                onTenBandEnabledChange = gatedTenBandEnabled,
-                                onTenBandAutoPreampChange = gatedTenBandAutoPreamp,
-                                onTenBandManualPreampChange = gatedTenBandManualPreamp,
-                                onTenBandLimiterChange = gatedTenBandLimiter,
-                                onTenBandBandChanged = gatedTenBandBandChanged,
-                                onSelectTenBandPreset = gatedSelectTenBandPreset,
-                                onEditTenBandPreset = gatedEditTenBandPreset,
-                                onSaveNewTenBandPreset = gatedSaveNewTenBandPreset,
-                                onOverwriteTenBandPreset = gatedOverwriteTenBandPreset,
-                                onResetTenBandFlat = gatedResetTenBandFlat,
-                                onRestoreTenBandDefaults = { repository.restoreDefaultTenBandPresets() }
-                            )
-                            DeviceSettingsGroupedSection(
-                                state = state,
-                                onOpenDevicePicker = {
-                                    repository.refreshBondedDevices()
-                                    showDevicePickerSheet = true
-                                },
-                                onProfileOverrideChange = { repository.setManualProfileOverride(it) },
-                                onLinkPolicyChange = { repository.setLinkPolicy(it) },
-                                onMultipointChange = { on -> scope.launch { repository.setMultipoint(on) } },
-                                onSidetoneChange = { lvl -> scope.launch { repository.setSidetone(lvl) } },
-                                onRouteAudio = { mac -> scope.launch { repository.routeAudioToDevice(mac) } }
-                            )
-                            DiagnosticsGroupedSection(
-                                state = state,
-                                onRunAndCopy = {
-                                    scope.launch {
-                                        val report = repository.runDiagnostics()
-                                        copyToClipboard(context, "${BuildConfig.APP_DISPLAY_NAME} 진단 로그", report)
-                                        snackbarHostState.showSnackbar("진단 완료 · 마스킹된 결과가 클립보드에 복사되었습니다.")
-                                    }
-                                },
-                                onCopy = { text ->
-                                    copyToClipboard(context, "${BuildConfig.APP_DISPLAY_NAME} 진단 로그", text)
-                                    scope.launch { snackbarHostState.showSnackbar("클립보드에 복사됨") }
-                                },
-                                onShare = { text -> shareText(context, text) }
-                            )
-                            if (proState.isPlayFlavor) {
-                                ProAndAdGroupedSection(
-                                    proState = proState,
-                                    adState = adState,
-                                    onOpenPaywall = { openPaywall(null) },
-                                    onWatchRewarded = onWatchRewardedForProTrial,
-                                    onRestorePro = onRestorePro,
-                                    onOpenPrivacyOptions = onOpenAdPrivacyOptions
-                                )
-                            }
-                            UpdateGroupedSection(
-                                updateState = updateState,
-                                supportsInAppApkInstall = updateHost.supportsInAppApkInstall,
-                                onCheck = { updateHost.onManualCheckRequested() },
-                                onDownloadAndInstall = { updateHost.onDownloadAndInstall(it) },
-                                onOpenReleasePage = { updateHost.onOpenStoreOrReleasePage(it) }
-                            )
-                        }
-                    }
-                } else {
-                    // Fold8 cover / phone: Single-column One UI 7 layout
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp)
-                            .padding(top = 4.dp, bottom = 24.dp),
-                        verticalArrangement = Arrangement.spacedBy(14.dp)
-                    ) {
-                        when (selectedTab) {
-                            CompactTab.CONTROL -> {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OneUiSectionHeader("연결 기기")
                                 HeroDeviceCard(
                                     state = state,
                                     onConnect = { scope.launch { repository.ensureConnected() } },
@@ -434,6 +289,9 @@ fun BoseControlApp(
                                         showDevicePickerSheet = true
                                     }
                                 )
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OneUiSectionHeader("노이즈 캔슬링")
                                 AncAndSpatialControlCard(
                                     state = state,
                                     onAncCommit = { lvl ->
@@ -467,28 +325,42 @@ fun BoseControlApp(
                                         }
                                     }
                                 )
-                                SituationPresetsSection(
-                                    state = state,
-                                    columns = 2,
-                                    proUnlocked = proUnlocked,
-                                    onApply = { p ->
-                                        repository.submitSituationPreset(p) { err ->
-                                            scope.launch { snackbarHostState.showSnackbar(err) }
-                                        }
-                                    },
-                                    onOverwriteCurrent = gatedOverwritePreset,
-                                    onEdit = gatedEditPreset,
-                                    onAdd = gatedAddPreset,
-                                    onRestoreDefaults = { repository.restoreDefaultSituationPresets() }
-                                )
                             }
+                            SituationPresetsSection(
+                                state = state,
+                                columns = 3,
+                                proUnlocked = proUnlocked,
+                                onApply = { p ->
+                                    repository.submitSituationPreset(p) { err ->
+                                        scope.launch { snackbarHostState.showSnackbar(err) }
+                                    }
+                                },
+                                onOverwriteCurrent = gatedOverwritePreset,
+                                onEdit = gatedEditPreset,
+                                onAdd = gatedAddPreset,
+                                onRestoreDefaults = { repository.restoreDefaultSituationPresets() }
+                            )
+                        }
 
-                            CompactTab.EQ -> {
+                        Column(
+                            modifier = Modifier
+                                .weight(0.95f)
+                                .fillMaxHeight()
+                                .verticalScroll(rememberScrollState())
+                                .padding(top = 6.dp, bottom = 28.dp),
+                            verticalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            AppearanceGroupedSection(
+                                themeMode = state.themeMode,
+                                onThemeModeChange = { repository.setThemeMode(it) }
+                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OneUiSectionHeader("사운드")
                                 SoundEqSection(
                                     state = state,
                                     eqPanelMode = eqPanelMode,
                                     proUnlocked = proUnlocked,
-                                    onOpenProPaywall = { openPaywall("10밴드 정밀 EQ") },
+                                    onOpenProPaywall = { openPaywall("세부 10밴드 EQ") },
                                     onEqPanelModeChange = { eqPanelMode = it },
                                     onApplyEq = { eq, id ->
                                         repository.submitEq(eq, id) { err ->
@@ -511,8 +383,166 @@ fun BoseControlApp(
                                     onRestoreTenBandDefaults = { repository.restoreDefaultTenBandPresets() }
                                 )
                             }
+                            DeviceSettingsGroupedSection(
+                                state = state,
+                                onOpenDevicePicker = {
+                                    repository.refreshBondedDevices()
+                                    showDevicePickerSheet = true
+                                },
+                                onProfileOverrideChange = { repository.setManualProfileOverride(it) },
+                                onLinkPolicyChange = { repository.setLinkPolicy(it) },
+                                onMultipointChange = { on -> scope.launch { repository.setMultipoint(on) } },
+                                onSidetoneChange = { lvl -> scope.launch { repository.setSidetone(lvl) } },
+                                onRouteAudio = { mac -> scope.launch { repository.routeAudioToDevice(mac) } }
+                            )
+                            if (proState.isPlayFlavor) {
+                                ProAndAdGroupedSection(
+                                    proState = proState,
+                                    adState = adState,
+                                    onOpenPaywall = { openPaywall(null) },
+                                    onWatchRewarded = onWatchRewardedForProTrial,
+                                    onRestorePro = onRestorePro,
+                                    onOpenPrivacyOptions = onOpenAdPrivacyOptions
+                                )
+                            }
+                            UpdateGroupedSection(
+                                updateState = updateState,
+                                supportsInAppApkInstall = updateHost.supportsInAppApkInstall,
+                                onCheck = { updateHost.onManualCheckRequested() },
+                                onDownloadAndInstall = { updateHost.onDownloadAndInstall(it) },
+                                onOpenReleasePage = { updateHost.onOpenStoreOrReleasePage(it) }
+                            )
+                            DiagnosticsGroupedSection(
+                                state = state,
+                                onRunAndCopy = {
+                                    scope.launch {
+                                        val report = repository.runDiagnostics()
+                                        copyToClipboard(context, "${BuildConfig.APP_DISPLAY_NAME} 연결 로그", report)
+                                        snackbarHostState.showSnackbar("연결 로그를 복사했어요 (기기 고유번호 제외)")
+                                    }
+                                },
+                                onCopy = { text ->
+                                    copyToClipboard(context, "${BuildConfig.APP_DISPLAY_NAME} 연결 로그", text)
+                                    scope.launch { snackbarHostState.showSnackbar("로그를 복사했어요") }
+                                },
+                                onShare = { text -> shareText(context, text) }
+                            )
+                        }
+                    }
+                } else {
+                    // Fold8 cover / phone: Single-column One UI 7 layout
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp)
+                            .padding(top = 4.dp, bottom = 24.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        when (selectedTab) {
+                            CompactTab.CONTROL -> {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OneUiSectionHeader("연결 기기")
+                                    HeroDeviceCard(
+                                        state = state,
+                                        onConnect = { scope.launch { repository.ensureConnected() } },
+                                        onDisconnect = { scope.launch { repository.disconnect() } },
+                                        onRefresh = { scope.launch { repository.refreshStatus() } },
+                                        onOpenDevicePicker = {
+                                            repository.refreshBondedDevices()
+                                            showDevicePickerSheet = true
+                                        }
+                                    )
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OneUiSectionHeader("노이즈 캔슬링")
+                                    AncAndSpatialControlCard(
+                                        state = state,
+                                        onAncCommit = { lvl ->
+                                            repository.submitAncLevel(lvl) { err ->
+                                                scope.launch { snackbarHostState.showSnackbar(err) }
+                                            }
+                                        },
+                                        onAnrSelect = { mode ->
+                                            repository.submitAnrMode(mode) { err ->
+                                                scope.launch { snackbarHostState.showSnackbar(err) }
+                                            }
+                                        },
+                                        onAncToggle = { on ->
+                                            repository.submitAncToggle(on) { err ->
+                                                scope.launch { snackbarHostState.showSnackbar(err) }
+                                            }
+                                        },
+                                        onSpatialSelect = { mode ->
+                                            repository.submitSpatialMode(mode) { err ->
+                                                scope.launch { snackbarHostState.showSnackbar(err) }
+                                            }
+                                        },
+                                        onWindToggle = { on ->
+                                            repository.submitWindBlock(on) { err ->
+                                                scope.launch { snackbarHostState.showSnackbar(err) }
+                                            }
+                                        },
+                                        onActiveSenseToggle = { on ->
+                                            repository.submitActiveSense(on) { err ->
+                                                scope.launch { snackbarHostState.showSnackbar(err) }
+                                            }
+                                        }
+                                    )
+                                }
+                                SituationPresetsSection(
+                                    state = state,
+                                    columns = 2,
+                                    proUnlocked = proUnlocked,
+                                    onApply = { p ->
+                                        repository.submitSituationPreset(p) { err ->
+                                            scope.launch { snackbarHostState.showSnackbar(err) }
+                                        }
+                                    },
+                                    onOverwriteCurrent = gatedOverwritePreset,
+                                    onEdit = gatedEditPreset,
+                                    onAdd = gatedAddPreset,
+                                    onRestoreDefaults = { repository.restoreDefaultSituationPresets() }
+                                )
+                            }
+
+                            CompactTab.EQ -> {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    OneUiSectionHeader("사운드")
+                                    SoundEqSection(
+                                        state = state,
+                                        eqPanelMode = eqPanelMode,
+                                        proUnlocked = proUnlocked,
+                                        onOpenProPaywall = { openPaywall("세부 10밴드 EQ") },
+                                        onEqPanelModeChange = { eqPanelMode = it },
+                                        onApplyEq = { eq, id ->
+                                            repository.submitEq(eq, id) { err ->
+                                                scope.launch { snackbarHostState.showSnackbar(err) }
+                                            }
+                                        },
+                                        onSaveCurrentEq = gatedSaveCurrentEq,
+                                        onEditEqPreset = gatedEditEqPreset,
+                                        onRestoreDefaults = { repository.restoreDefaultEqPresets() },
+                                        onTenBandEnabledChange = gatedTenBandEnabled,
+                                        onTenBandAutoPreampChange = gatedTenBandAutoPreamp,
+                                        onTenBandManualPreampChange = gatedTenBandManualPreamp,
+                                        onTenBandLimiterChange = gatedTenBandLimiter,
+                                        onTenBandBandChanged = gatedTenBandBandChanged,
+                                        onSelectTenBandPreset = gatedSelectTenBandPreset,
+                                        onEditTenBandPreset = gatedEditTenBandPreset,
+                                        onSaveNewTenBandPreset = gatedSaveNewTenBandPreset,
+                                        onOverwriteTenBandPreset = gatedOverwriteTenBandPreset,
+                                        onResetTenBandFlat = gatedResetTenBandFlat,
+                                        onRestoreTenBandDefaults = { repository.restoreDefaultTenBandPresets() }
+                                    )
+                                }
+                            }
 
                             CompactTab.DEVICE -> {
+                                AppearanceGroupedSection(
+                                    themeMode = state.themeMode,
+                                    onThemeModeChange = { repository.setThemeMode(it) }
+                                )
                                 DeviceSettingsGroupedSection(
                                     state = state,
                                     onOpenDevicePicker = {
@@ -524,21 +554,6 @@ fun BoseControlApp(
                                     onMultipointChange = { on -> scope.launch { repository.setMultipoint(on) } },
                                     onSidetoneChange = { lvl -> scope.launch { repository.setSidetone(lvl) } },
                                     onRouteAudio = { mac -> scope.launch { repository.routeAudioToDevice(mac) } }
-                                )
-                                DiagnosticsGroupedSection(
-                                    state = state,
-                                    onRunAndCopy = {
-                                        scope.launch {
-                                            val report = repository.runDiagnostics()
-                                            copyToClipboard(context, "${BuildConfig.APP_DISPLAY_NAME} 진단 로그", report)
-                                            snackbarHostState.showSnackbar("진단 완료 · 마스킹된 결과가 클립보드에 복사되었습니다.")
-                                        }
-                                    },
-                                    onCopy = { text ->
-                                        copyToClipboard(context, "${BuildConfig.APP_DISPLAY_NAME} 진단 로그", text)
-                                        scope.launch { snackbarHostState.showSnackbar("클립보드에 복사됨") }
-                                    },
-                                    onShare = { text -> shareText(context, text) }
                                 )
                                 if (proState.isPlayFlavor) {
                                     ProAndAdGroupedSection(
@@ -556,6 +571,21 @@ fun BoseControlApp(
                                     onCheck = { updateHost.onManualCheckRequested() },
                                     onDownloadAndInstall = { updateHost.onDownloadAndInstall(it) },
                                     onOpenReleasePage = { updateHost.onOpenStoreOrReleasePage(it) }
+                                )
+                                DiagnosticsGroupedSection(
+                                    state = state,
+                                    onRunAndCopy = {
+                                        scope.launch {
+                                            val report = repository.runDiagnostics()
+                                            copyToClipboard(context, "${BuildConfig.APP_DISPLAY_NAME} 연결 로그", report)
+                                            snackbarHostState.showSnackbar("연결 로그를 복사했어요 (기기 고유번호 제외)")
+                                        }
+                                    },
+                                    onCopy = { text ->
+                                        copyToClipboard(context, "${BuildConfig.APP_DISPLAY_NAME} 연결 로그", text)
+                                        scope.launch { snackbarHostState.showSnackbar("로그를 복사했어요") }
+                                    },
+                                    onShare = { text -> shareText(context, text) }
                                 )
                             }
                         }
@@ -680,16 +710,17 @@ fun BoseControlApp(
 
 @Composable
 private fun OneUiAiryHeader(
-    profileBadge: String,
     isBusy: Boolean,
     connected: Boolean,
     proState: ProUiState,
     onProClick: () -> Unit,
+    showUpdateButton: Boolean,
     updateState: UpdateUiState,
     onUpdateClick: () -> Unit,
     onDeviceClick: () -> Unit,
     onSyncClick: () -> Unit
 ) {
+    val chrome = OneUiTheme.chrome
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -698,47 +729,38 @@ private fun OneUiAiryHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                QcBoldMarkMiniSymbol(modifier = Modifier.size(26.dp))
-                val primaryColor = MaterialTheme.colorScheme.primary
-                val baseColor = MaterialTheme.colorScheme.onBackground
-                val wordmark = remember(primaryColor, baseColor) {
-                    buildAnnotatedString {
-                        if (BuildConfig.IS_PLAY_FLAVOR) {
-                            withStyle(SpanStyle(color = baseColor, fontWeight = FontWeight.ExtraBold)) {
-                                append("QC")
-                            }
-                            withStyle(SpanStyle(color = primaryColor, fontWeight = FontWeight.SemiBold)) {
-                                append("Tap")
-                            }
-                        } else {
-                            withStyle(SpanStyle(color = baseColor, fontWeight = FontWeight.ExtraBold)) {
-                                append("Bose")
-                            }
-                            withStyle(SpanStyle(color = primaryColor, fontWeight = FontWeight.SemiBold)) {
-                                append("Control")
-                            }
+        Row(
+            modifier = Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            QcBoldMarkMiniSymbol(modifier = Modifier.size(26.dp))
+            val primaryColor = MaterialTheme.colorScheme.primary
+            val baseColor = MaterialTheme.colorScheme.onBackground
+            val wordmark = remember(primaryColor, baseColor) {
+                buildAnnotatedString {
+                    if (BuildConfig.IS_PLAY_FLAVOR) {
+                        withStyle(SpanStyle(color = baseColor, fontWeight = FontWeight.ExtraBold)) {
+                            append("QC")
+                        }
+                        withStyle(SpanStyle(color = primaryColor, fontWeight = FontWeight.SemiBold)) {
+                            append("Tap")
+                        }
+                    } else {
+                        withStyle(SpanStyle(color = baseColor, fontWeight = FontWeight.ExtraBold)) {
+                            append("Bose")
+                        }
+                        withStyle(SpanStyle(color = primaryColor, fontWeight = FontWeight.SemiBold)) {
+                            append("Control")
                         }
                     }
                 }
-                Text(
-                    text = wordmark,
-                    style = MaterialTheme.typography.headlineSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
             Text(
-                text = "$profileBadge · v${BuildConfig.VERSION_NAME}",
-                style = MaterialTheme.typography.labelSmall.tabular(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = wordmark,
+                style = MaterialTheme.typography.headlineSmall,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 34.dp, top = 1.dp)
+                overflow = TextOverflow.Ellipsis
             )
         }
 
@@ -755,12 +777,13 @@ private fun OneUiAiryHeader(
                 val proFg = when {
                     proState.isPurchased -> MaterialTheme.colorScheme.onSecondaryContainer
                     proState.isTrialActive -> MaterialTheme.colorScheme.onTertiaryContainer
-                    else -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.onPrimaryContainer
                 }
                 Surface(
                     onClick = onProClick,
                     shape = CircleShape,
-                    color = proBg
+                    color = proBg,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
@@ -775,9 +798,9 @@ private fun OneUiAiryHeader(
                         )
                         Text(
                             text = when {
-                                proState.isPurchased -> "PRO"
-                                proState.isTrialActive -> "체험중"
-                                else -> "PRO"
+                                proState.isPurchased -> "Pro"
+                                proState.isTrialActive -> "체험 중"
+                                else -> "Pro"
                             },
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
@@ -788,21 +811,25 @@ private fun OneUiAiryHeader(
                 }
             }
 
-            TopBarUpdateButton(
-                updateState = updateState,
-                onClick = onUpdateClick
-            )
+            if (showUpdateButton) {
+                TopBarUpdateButton(
+                    updateState = updateState,
+                    onClick = onUpdateClick
+                )
+            }
 
             Surface(
                 onClick = onDeviceClick,
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, chrome.cardBorder),
+                shadowElevation = chrome.tileShadowElevation,
                 modifier = Modifier.size(36.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = if (connected) Icons.Rounded.BluetoothConnected else Icons.Rounded.Bluetooth,
-                        contentDescription = "기기 선택",
+                        contentDescription = "기기 변경",
                         tint = if (connected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(18.dp)
                     )
@@ -813,6 +840,8 @@ private fun OneUiAiryHeader(
                 onClick = onSyncClick,
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, chrome.cardBorder),
+                shadowElevation = chrome.tileShadowElevation,
                 modifier = Modifier.size(36.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -824,7 +853,7 @@ private fun OneUiAiryHeader(
                     } else {
                         Icon(
                             imageVector = Icons.Rounded.Refresh,
-                            contentDescription = "동기화",
+                            contentDescription = "새로고침",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
@@ -840,19 +869,21 @@ private fun OneUiMinimalBottomBar(
     selected: CompactTab,
     onSelect: (CompactTab) -> Unit
 ) {
+    val chrome = OneUiTheme.chrome
     Surface(
         color = MaterialTheme.colorScheme.surface,
+        shadowElevation = if (chrome.isDark) 0.dp else 8.dp,
         tonalElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 0.75.dp)
+            HorizontalDivider(color = chrome.bottomBarBorder, thickness = 1.dp)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .navigationBarsPadding()
                     .padding(horizontal = 12.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CompactTab.entries.forEach { tab ->
@@ -863,7 +894,11 @@ private fun OneUiMinimalBottomBar(
                         label = "navPill_${tab.name}"
                     )
                     val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                         label = "navContent_${tab.name}"
                     )
@@ -872,6 +907,12 @@ private fun OneUiMinimalBottomBar(
                         onClick = { onSelect(tab) },
                         shape = CircleShape,
                         color = pillColor,
+                        border = if (isSelected) {
+                            BorderStroke(
+                                1.dp,
+                                MaterialTheme.colorScheme.primary.copy(alpha = if (chrome.isDark) 0.40f else 0.28f)
+                            )
+                        } else null,
                         modifier = Modifier.weight(1f)
                     ) {
                         Row(
@@ -911,7 +952,7 @@ private fun OneUiPermissionCard(onRequest: () -> Unit) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                "헤드폰 제어를 위해 블루투스 권한이 필요합니다.",
+                "기기를 연결하려면 블루투스 권한이 필요해요.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.weight(1f)
@@ -969,9 +1010,13 @@ private fun HeroDeviceCard(
     onRefresh: () -> Unit,
     onOpenDevicePicker: () -> Unit
 ) {
+    val chrome = OneUiTheme.chrome
     Surface(
         shape = RoundedCornerShape(OneUiTokens.HeroCorner),
         color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, chrome.cardBorder),
+        shadowElevation = chrome.cardShadowElevation,
+        tonalElevation = 0.dp,
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -995,32 +1040,13 @@ private fun HeroDeviceCard(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = state.deviceName,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        Surface(
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f)
-                        ) {
-                            Text(
-                                text = state.resolvedProfile.shortBadge,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
+                    Text(
+                        text = state.deviceName,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
 
                     // Connection status badge
                     Row(
@@ -1039,16 +1065,11 @@ private fun HeroDeviceCard(
                                     }
                                 )
                         )
-                        val linkShort = when (state.transportKind) {
-                            TransportKind.BLE_GATT -> "BLE"
-                            TransportKind.RFCOMM -> "RFCOMM"
-                            TransportKind.NONE -> state.linkPolicy.labelKo
-                        }
                         Text(
                             text = when {
-                                state.connected -> "연결됨 · $linkShort"
+                                state.connected -> "연결됨"
                                 state.isConnecting -> "연결 중..."
-                                else -> "대기 중 · $linkShort"
+                                else -> "연결 안 됨"
                             },
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1080,7 +1101,7 @@ private fun HeroDeviceCard(
                                 .weight(1f)
                                 .height(6.dp)
                                 .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .background(chrome.trackStrong)
                         ) {
                             if (state.batteryPercent != null) {
                                 Box(
@@ -1132,13 +1153,13 @@ private fun HeroDeviceCard(
                     ) {
                         Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("상태 새로고침")
+                        Text("새로고침")
                     }
                     OutlinedButton(
                         onClick = onDisconnect,
                         shape = CircleShape
                     ) {
-                        Text("해제")
+                        Text("연결 끊기")
                     }
                 } else {
                     Button(
@@ -1149,23 +1170,23 @@ private fun HeroDeviceCard(
                     ) {
                         Icon(Icons.Rounded.BluetoothConnected, contentDescription = null, modifier = Modifier.size(17.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text(if (state.isConnecting) "연결 중..." else "Bose 기기 연결")
+                        Text(if (state.isConnecting) "연결 중..." else "연결")
                     }
                     FilledTonalButton(
                         onClick = onOpenDevicePicker,
                         shape = CircleShape
                     ) {
-                        Text("기기 선택")
+                        Text("기기 변경")
                     }
                 }
             }
 
-            state.statusMessage?.takeIf { it.isNotBlank() }?.let { msg ->
+            state.errorMessage?.takeIf { it.isNotBlank() }?.let { err ->
                 Text(
-                    text = msg,
+                    text = err,
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    color = MaterialTheme.colorScheme.error,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -1173,12 +1194,6 @@ private fun HeroDeviceCard(
     }
 }
 
-/**
- * Focal Point #1: Capability-adaptive ANC/ANR + Spatial + Wind/ActiveSense Card.
- * - Continuous ANC (0..10): One UI 7 50dp capsule slider ([31.10] or [1.5] CNC) + optional NC700 ANC toggle.
- * - Discrete ANR (QC35 / QC35 II): One UI 4-segment pill (강함 | 약함 | 바람 | 끔).
- * - ANC NONE (Ultra Open): Hides ANC section cleanly and focuses on Spatial Audio when supported.
- */
 @Composable
 private fun AncAndSpatialControlCard(
     state: HeadphoneUiState,
@@ -1205,9 +1220,9 @@ private fun AncAndSpatialControlCard(
     val activePresetName = state.situationPresets
         .firstOrNull { it.id == state.activePresetId }?.name
         ?: when {
-            caps.supportsDiscreteAnr -> "ANR · ${state.anrMode.displayNameKo}"
-            previewAnc == 0 -> "외부 투명 (Aware)"
-            previewAnc == 10 -> "최대 노이즈 캔슬링"
+            caps.supportsDiscreteAnr -> state.anrMode.shortLabelKo
+            previewAnc == 0 -> "주변 소리 듣기"
+            previewAnc == 10 -> "최대 차단"
             else -> "노이즈 캔슬링"
         }
 
@@ -1220,7 +1235,7 @@ private fun AncAndSpatialControlCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (caps.supportsDiscreteAnr) "노이즈 캔슬링 (ANR)" else "노이즈 캔슬링",
+                        text = "노이즈 캔슬링",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1236,7 +1251,7 @@ private fun AncAndSpatialControlCard(
                 if (caps.supportsContinuousAnc) {
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(
-                            text = if (caps.supportsAncToggle && !state.cncAncEnabled) "OFF" else "$previewAnc",
+                            text = if (caps.supportsAncToggle && !state.cncAncEnabled) "꺼짐" else "$previewAnc",
                             style = MaterialTheme.typography.headlineMedium.tabular(),
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary,
@@ -1280,8 +1295,8 @@ private fun AncAndSpatialControlCard(
 
             if (caps.supportsAncToggle) {
                 OneUiTogglePill(
-                    title = "ANC 전원 (NC 700)",
-                    subtitle = if (state.cncAncEnabled) "켜짐" else "꺼짐",
+                    title = "노이즈 캔슬링",
+                    subtitle = "꺼짐",
                     checked = state.cncAncEnabled,
                     icon = Icons.Rounded.NoiseControlOff,
                     onCheckedChange = onAncToggle,
@@ -1293,7 +1308,7 @@ private fun AncAndSpatialControlCard(
         if (showSpatialSection) {
             if (showAncSection) Spacer(Modifier.height(2.dp))
             Text(
-                text = "몰입 오디오",
+                text = "공간 음향",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1310,8 +1325,8 @@ private fun AncAndSpatialControlCard(
             ) {
                 if (showWindToggle) {
                     OneUiTogglePill(
-                        title = "바람 차단",
-                        subtitle = "저주파·바람 완화",
+                        title = "바람 소리 줄이기",
+                        subtitle = "꺼짐",
                         checked = state.audioSettings.windBlock,
                         icon = Icons.Rounded.Air,
                         onCheckedChange = onWindToggle,
@@ -1320,8 +1335,8 @@ private fun AncAndSpatialControlCard(
                 }
                 if (showActiveSenseToggle) {
                     OneUiTogglePill(
-                        title = "ActiveSense",
-                        subtitle = "Aware 안전 전환",
+                        title = "큰 소리 자동 조절",
+                        subtitle = "꺼짐",
                         checked = state.audioSettings.autoCnc,
                         icon = Icons.Rounded.Hearing,
                         onCheckedChange = onActiveSenseToggle,
@@ -1335,9 +1350,11 @@ private fun AncAndSpatialControlCard(
 
 @Composable
 private fun EarbudBatteryMiniPill(text: String) {
+    val chrome = OneUiTheme.chrome
     Surface(
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f)
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(0.75.dp, chrome.cardBorder)
     ) {
         Text(
             text = text,
@@ -1364,20 +1381,9 @@ private fun SituationPresetsSection(
     onRestoreDefaults: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "상황별 프리셋",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        OneUiSectionHeader(
+            title = "프리셋",
+            trailing = {
                 TextButton(
                     onClick = onAdd,
                     contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
@@ -1388,20 +1394,20 @@ private fun SituationPresetsSection(
                         modifier = Modifier.size(15.dp)
                     )
                     Spacer(Modifier.width(3.dp))
-                    Text(if (proUnlocked) "추가" else "추가 · Pro", style = MaterialTheme.typography.labelMedium)
+                    Text("추가", style = MaterialTheme.typography.labelMedium)
                 }
                 TextButton(
                     onClick = onRestoreDefaults,
                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        "초기화",
+                        "기본 복원",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-        }
+        )
 
         val rows = state.situationPresets.chunked(columns)
         rows.forEach { rowItems ->
@@ -1440,6 +1446,7 @@ private fun SituationSquircleTile(
     modifier: Modifier = Modifier
 ) {
     var menuExpanded by remember { mutableStateOf(false) }
+    val chrome = OneUiTheme.chrome
 
     val bgColor by animateColorAsState(
         targetValue = if (isActive) {
@@ -1472,6 +1479,13 @@ private fun SituationSquircleTile(
     Surface(
         shape = RoundedCornerShape(OneUiTokens.TileCorner),
         color = bgColor,
+        border = if (isActive) {
+            BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
+        } else {
+            BorderStroke(1.dp, chrome.cardBorder)
+        },
+        shadowElevation = if (isActive) 0.dp else chrome.tileShadowElevation,
+        tonalElevation = 0.dp,
         modifier = modifier
             .clip(RoundedCornerShape(OneUiTokens.TileCorner))
             .combinedClickable(
@@ -1511,7 +1525,7 @@ private fun SituationSquircleTile(
                         Icon(
                             imageVector = if (isActive) Icons.Rounded.CheckCircle else Icons.Rounded.MoreHoriz,
                             contentDescription = "프리셋 메뉴",
-                            tint = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                            tint = if (isActive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1520,14 +1534,14 @@ private fun SituationSquircleTile(
                         onDismissRequest = { menuExpanded = false }
                     ) {
                         DropdownMenuItem(
-                            text = { Text("현재 설정으로 덮어쓰기") },
+                            text = { Text("현재 설정으로 저장") },
                             onClick = {
                                 menuExpanded = false
                                 onOverwrite()
                             }
                         )
                         DropdownMenuItem(
-                            text = { Text("편집 / 삭제") },
+                            text = { Text("편집") },
                             onClick = {
                                 menuExpanded = false
                                 onEdit()
@@ -1549,7 +1563,11 @@ private fun SituationSquircleTile(
                 Text(
                     text = metadataSummary,
                     style = MaterialTheme.typography.labelSmall.tabular(),
-                    color = if (isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (isActive) {
+                        MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.88f)
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1604,6 +1622,7 @@ private fun SoundEqSection(
         spatial = state.audioSettings.spatial
     )
 
+    val chrome = OneUiTheme.chrome
     OneUiGroupedCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1612,15 +1631,15 @@ private fun SoundEqSection(
         ) {
             Column {
                 Text(
-                    text = "사운드 이퀄라이저",
+                    text = "이퀄라이저",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = if (eqPanelMode == EqPanelMode.HEADPHONE_3_BAND) {
-                        selectedPreset?.name ?: "헤드폰 내장 3밴드 (모든 기기 유지)"
+                        selectedPreset?.name ?: "직접 설정"
                     } else {
-                        "Android 정밀 10밴드 · ${state.tenBandEngineStatus.shortLabelKo()}"
+                        if (state.tenBandEnabled) "켜짐" else "꺼짐"
                     },
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1639,7 +1658,7 @@ private fun SoundEqSection(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            "초기화",
+                            "기본 복원",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -1660,11 +1679,11 @@ private fun SoundEqSection(
         } else {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+                color = MaterialTheme.colorScheme.secondaryContainer,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = "${state.resolvedProfile.shortBadge} 모델은 내장 3밴드 EQ를 지원하지 않아 Android 10밴드 정밀 EQ를 기본 사용합니다.",
+                    text = "${state.resolvedProfile.shortBadge}는 세부 10밴드 EQ만 사용할 수 있어요.",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -1677,7 +1696,8 @@ private fun SoundEqSection(
                 Surface(
                     onClick = onOpenProPaywall,
                     shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
@@ -1688,18 +1708,18 @@ private fun SoundEqSection(
                         Icon(
                             imageVector = Icons.Rounded.WorkspacePremium,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(19.dp)
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "10밴드 정밀 EQ는 QCTap Pro 기능입니다",
+                                text = "세부 10밴드 EQ · Pro",
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
-                                text = "프리뷰를 둘러보거나 탭하여 평생 잠금 해제 · 24시간 무료 체험",
+                                text = "탭해서 자세히 보기 (24시간 무료 체험)",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                             )
@@ -1707,7 +1727,7 @@ private fun SoundEqSection(
                         Icon(
                             imageVector = Icons.Rounded.ChevronRight,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1749,7 +1769,7 @@ private fun SoundEqSection(
                     targetValue = if (isSelected) {
                         MaterialTheme.colorScheme.primary
                     } else {
-                        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
+                        MaterialTheme.colorScheme.surfaceVariant
                     },
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                     label = "eqChip_${preset.id}"
@@ -1771,7 +1791,8 @@ private fun SoundEqSection(
                     },
                     shape = CircleShape,
                     color = chipBg,
-                    contentColor = chipFg
+                    contentColor = chipFg,
+                    border = if (!isSelected) BorderStroke(0.75.dp, chrome.cardBorder) else null
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
@@ -1820,7 +1841,7 @@ private fun SoundEqSection(
         AnimatedVisibility(visible = showCinemaTip) {
             Surface(
                 shape = RoundedCornerShape(14.dp),
-                color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.85f),
+                color = MaterialTheme.colorScheme.tertiaryContainer,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -1835,7 +1856,7 @@ private fun SoundEqSection(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "몰입 오디오가 켜져 있습니다. 고음(Treble)을 -1 낮추면 치찰음이 줄어듭니다.",
+                        text = "공간 음향이 켜져 있어요. 고음을 1단계 낮추면 더 부드럽게 들려요.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onTertiaryContainer
                     )
@@ -1881,7 +1902,66 @@ private fun SoundEqSection(
 }
 
 /**
- * One UI 7 Grouped Settings List for Device, Link Policy, Multipoint, Sidetone, and Audio Routing.
+ * Top Settings card: One UI 7 3-way Theme Mode selector (시스템 | 라이트 | 다크).
+ */
+@Composable
+private fun AppearanceGroupedSection(
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit
+) {
+    val systemDark = isSystemInDarkTheme()
+    val effectiveDark = themeMode.resolveDarkTheme(systemDark)
+    val badgeText = when (themeMode) {
+        ThemeMode.SYSTEM -> if (effectiveDark) "자동 · 다크" else "자동 · 라이트"
+        ThemeMode.LIGHT -> "라이트 고정"
+        ThemeMode.DARK -> "다크 고정"
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OneUiSectionHeader("화면 테마")
+
+        OneUiGroupedCard {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "앱 테마",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primaryContainer
+                ) {
+                    Text(
+                        text = badgeText,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+            }
+
+            OneUiThemeModeSegmentedPill(
+                selected = themeMode,
+                onSelect = onThemeModeChange
+            )
+
+            Text(
+                text = themeMode.descriptionKo,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/**
+ * One UI 7 Grouped Settings List for Device, Multipoint, Sidetone, Paired Sources,
+ * and collapsible Advanced Connection Settings (Model & Link Policy).
  */
 @Composable
 private fun DeviceSettingsGroupedSection(
@@ -1893,14 +1973,11 @@ private fun DeviceSettingsGroupedSection(
     onSidetoneChange: (Int) -> Unit,
     onRouteAudio: (String) -> Unit
 ) {
+    var advancedExpanded by remember { mutableStateOf(false) }
+    val chrome = OneUiTheme.chrome
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = "기기 및 연결",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp)
-        )
+        OneUiSectionHeader("내 기기")
 
         OneUiGroupedCard {
             // Target device row
@@ -1910,120 +1987,16 @@ private fun DeviceSettingsGroupedSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("연결 대상 Bose 기기", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text("연결된 기기", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                     Text(
-                        text = state.deviceName + (state.selectedDeviceMac?.let { " · ${PrivacyMasker.maskMac(it)}" } ?: ""),
-                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        text = state.deviceName,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 FilledTonalButton(onClick = onOpenDevicePicker, shape = CircleShape) {
                     Text("변경")
                 }
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            // Universal Bose Device Profile selector (Auto-detect or Manual override)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("기기 프로필", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                    Text(
-                        text = if (state.manualProfileOverrideId == null) {
-                            "자동 · ${state.resolvedProfile.shortBadge}"
-                        } else {
-                            "수동 · ${state.resolvedProfile.shortBadge}"
-                        },
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    item(key = "profile_auto") {
-                        val isAuto = state.manualProfileOverrideId == null
-                        Surface(
-                            onClick = { onProfileOverrideChange(null) },
-                            shape = CircleShape,
-                            color = if (isAuto) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-                            contentColor = if (isAuto) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                        ) {
-                            Text(
-                                text = "자동 감지",
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (isAuto) FontWeight.Bold else FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                            )
-                        }
-                    }
-                    items(BoseDeviceCatalog.allProfiles, key = { it.id }) { prof ->
-                        val active = state.manualProfileOverrideId == prof.id
-                        Surface(
-                            onClick = { onProfileOverrideChange(prof.id) },
-                            shape = CircleShape,
-                            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-                            contentColor = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                        ) {
-                            Text(
-                                text = prof.shortBadge,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                            )
-                        }
-                    }
-                }
-                Text(
-                    text = "${state.capabilities.ancControlType.labelKo} · RFCOMM Ch.${state.resolvedProfile.preferredRfcommChannels.joinToString("/")} · ${state.capabilities.batteryLayout.labelKo}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-            // Link Policy selector
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("전송 링크 정책", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    LinkPolicy.entries.forEach { policy ->
-                        val active = state.linkPolicy == policy
-                        Surface(
-                            onClick = { onLinkPolicyChange(policy) },
-                            shape = CircleShape,
-                            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
-                            contentColor = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    policy.labelKo,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-                }
-                Text(
-                    state.linkPolicy.descriptionKo,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -2037,7 +2010,7 @@ private fun DeviceSettingsGroupedSection(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("멀티포인트", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                     Text(
-                        "2대 기기 동시 연결 유지",
+                        "2대 기기에 동시 연결",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2052,8 +2025,8 @@ private fun DeviceSettingsGroupedSection(
 
             // Sidetone pills
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("통화 내 목소리 (Sidetone)", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                val labels = listOf("끔", "낮음", "중간", "높음")
+                Text("통화 중 내 목소리", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                val labels = listOf("끔", "약하게", "보통", "크게")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -2063,8 +2036,9 @@ private fun DeviceSettingsGroupedSection(
                         Surface(
                             onClick = { onSidetoneChange(level) },
                             shape = CircleShape,
-                            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+                            color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                             contentColor = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            border = if (!active) BorderStroke(0.75.dp, chrome.cardBorder) else null,
                             modifier = Modifier.weight(1f)
                         ) {
                             Box(
@@ -2085,7 +2059,7 @@ private fun DeviceSettingsGroupedSection(
             if (state.pairedDevices.isNotEmpty()) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("페어링된 오디오 소스", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text("연결된 기기 목록", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                     state.pairedDevices.forEach { dev ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -2099,8 +2073,8 @@ private fun DeviceSettingsGroupedSection(
                                     fontWeight = if (dev.isActive) FontWeight.SemiBold else FontWeight.Normal
                                 )
                                 Text(
-                                    PrivacyMasker.maskMac(dev.mac) + if (dev.isActive) " · 활성 소스" else "",
-                                    style = MaterialTheme.typography.labelSmall.tabular(),
+                                    if (dev.isActive) "사용 중" else "대기 중",
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = if (dev.isActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -2108,6 +2082,143 @@ private fun DeviceSettingsGroupedSection(
                                 Text("전환", style = MaterialTheme.typography.labelMedium)
                             }
                         }
+                    }
+                }
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            // Collapsible Advanced Connection Settings (keeps casual UI calm and jargon-free)
+            Surface(
+                onClick = { advancedExpanded = !advancedExpanded },
+                color = Color.Transparent,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "고급 연결 설정",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = "${if (state.manualProfileOverrideId == null) "자동" else state.resolvedProfile.shortBadge} · ${state.linkPolicy.labelKo}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Icon(
+                        imageVector = if (advancedExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            AnimatedVisibility(visible = advancedExpanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Device model selector
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("기기 모델", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            Text(
+                                text = if (state.manualProfileOverrideId == null) {
+                                    "자동 · ${state.resolvedProfile.shortBadge}"
+                                } else {
+                                    state.resolvedProfile.shortBadge
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            item(key = "profile_auto") {
+                                val isAuto = state.manualProfileOverrideId == null
+                                Surface(
+                                    onClick = { onProfileOverrideChange(null) },
+                                    shape = CircleShape,
+                                    color = if (isAuto) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = if (isAuto) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    border = if (!isAuto) BorderStroke(0.75.dp, chrome.cardBorder) else null
+                                ) {
+                                    Text(
+                                        text = "자동",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isAuto) FontWeight.Bold else FontWeight.Medium,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                    )
+                                }
+                            }
+                            items(BoseDeviceCatalog.allProfiles, key = { it.id }) { prof ->
+                                val active = state.manualProfileOverrideId == prof.id
+                                Surface(
+                                    onClick = { onProfileOverrideChange(prof.id) },
+                                    shape = CircleShape,
+                                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    border = if (!active) BorderStroke(0.75.dp, chrome.cardBorder) else null
+                                ) {
+                                    Text(
+                                        text = prof.shortBadge,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // Link Policy selector
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("연결 방식", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            LinkPolicy.entries.forEach { policy ->
+                                val active = state.linkPolicy == policy
+                                Surface(
+                                    onClick = { onLinkPolicyChange(policy) },
+                                    shape = CircleShape,
+                                    color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    border = if (!active) BorderStroke(0.75.dp, chrome.cardBorder) else null,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Box(
+                                        modifier = Modifier.padding(vertical = 8.dp, horizontal = 6.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            policy.labelKo,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Text(
+                            state.linkPolicy.descriptionKo,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -2123,33 +2234,28 @@ private fun DiagnosticsGroupedSection(
     onShare: (String) -> Unit
 ) {
     var expandedReport by remember { mutableStateOf(false) }
+    val chrome = OneUiTheme.chrome
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = "프로토콜 진단",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp)
-        )
+        OneUiSectionHeader("문제 해결")
 
         OneUiGroupedCard {
-            Text("1탭 BMAP 진단 로거", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text("연결 로그 복사", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text(
-                "기기 프로필·Capability, RFCOMM(Ch2/Ch8)/BLE 연결 트레이스, 범용 BMAP 블록([0.1]~[31.10]) 원문 HEX를 프로브합니다. MAC 주소와 시리얼은 자동 마스킹됩니다.",
+                "연결이 안 될 때 문의용 기록을 복사해요. 기기 고유번호는 자동으로 가려져요.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Button(
+            FilledTonalButton(
                 onClick = onRunAndCopy,
                 enabled = !state.isRunningDiagnostics,
                 shape = CircleShape,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(Icons.Rounded.BugReport, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(if (state.isRunningDiagnostics) "진단 프로브 실행 중..." else "진단 실행 & 결과 복사")
+                Text(if (state.isRunningDiagnostics) "로그 만드는 중..." else "연결 로그 복사")
             }
 
             state.lastDiagnosticReport?.let { report ->
@@ -2165,14 +2271,15 @@ private fun DiagnosticsGroupedSection(
                         Text("공유")
                     }
                     TextButton(onClick = { expandedReport = !expandedReport }) {
-                        Text(if (expandedReport) "접기" else "원문")
+                        Text(if (expandedReport) "닫기" else "로그 보기")
                     }
                 }
 
                 AnimatedVisibility(visible = expandedReport) {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        border = BorderStroke(1.dp, chrome.cardBorder),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -2197,13 +2304,7 @@ private fun ProAndAdGroupedSection(
     onOpenPrivacyOptions: () -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = "QCTap Pro 및 광고 설정",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp)
-        )
+        OneUiSectionHeader("QCTap Pro")
 
         OneUiGroupedCard {
             Row(
@@ -2214,19 +2315,19 @@ private fun ProAndAdGroupedSection(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = when {
-                            proState.isPurchased -> "QCTap Pro 평생 라이선스 활성"
-                            proState.isTrialActive -> "24시간 Pro 무료 체험 중"
-                            else -> "QCTap Pro (1회 영구 결제)"
+                            proState.isPurchased -> "QCTap Pro 사용 중"
+                            proState.isTrialActive -> "Pro 무료 체험 중"
+                            else -> "QCTap Pro"
                         },
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = when {
-                            proState.isPurchased -> "모든 광고가 영구 제거되었고 10밴드 EQ · 위젯 · 커스텀 프리셋이 잠금 해제되었습니다."
+                            proState.isPurchased -> "모든 기능을 광고 없이 사용할 수 있어요."
                             proState.isTrialActive -> proState.trialRemainingText
-                                ?: "24시간 동안 광고 없이 모든 Pro 기능을 사용할 수 있습니다."
-                            else -> "광고 영구 제거 · 10밴드 정밀 EQ · 홈 화면 위젯 · 무제한 커스텀 프리셋 (${proState.ctaPriceText})"
+                                ?: "24시간 동안 광고 없이 모든 기능을 사용할 수 있어요."
+                            else -> "한 번 결제로 광고 제거 · 세부 EQ · 위젯 평생 사용"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (proState.hasProAccess) {
@@ -2246,7 +2347,7 @@ private fun ProAndAdGroupedSection(
                 ) {
                     Icon(Icons.Rounded.WorkspacePremium, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("QCTap Pro 평생 잠금 해제 (${proState.ctaPriceText})")
+                    Text("평생 사용하기 · ${proState.ctaPriceText}")
                 }
 
                 FilledTonalButton(
@@ -2257,8 +2358,8 @@ private fun ProAndAdGroupedSection(
                     Icon(Icons.Rounded.PlayCircleOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        if (proState.isTrialActive) "짧은 광고 1회 보고 24시간 Pro 체험 연장"
-                        else "짧은 광고 1회 보고 24시간 Pro 무료 체험"
+                        if (proState.isTrialActive) "광고 보고 24시간 더 쓰기"
+                        else "짧은 광고 보고 24시간 무료 체험"
                     )
                 }
             }
@@ -2269,17 +2370,13 @@ private fun ProAndAdGroupedSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = if (proState.isStoreReady) {
-                        "기기 변경 · 재설치 시 Google Play 구매 내역을 복원합니다."
-                    } else {
-                        "Google Play 결제 연결 대기 중 · 기기 변경 시 구매 복원 가능"
-                    },
+                    text = "이전에 구매했다면 내역을 불러올 수 있어요.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
                 )
                 TextButton(onClick = onRestorePro) {
-                    Text("구매 복원", style = MaterialTheme.typography.labelMedium)
+                    Text("구매 내역 복원", style = MaterialTheme.typography.labelMedium)
                 }
             }
 
@@ -2292,13 +2389,9 @@ private fun ProAndAdGroupedSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("광고 개인화 설정", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                        Text("맞춤 광고 설정", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                         Text(
-                            text = if (adState.privacyOptionsRequired) {
-                                "Google UMP 광고 동의 설정을 변경할 수 있습니다."
-                            } else {
-                                "현재 지역 광고 개인화 및 동의 옵션 관리"
-                            },
+                            text = "광고 표시 설정을 변경해요.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -2323,13 +2416,7 @@ private fun UpdateGroupedSection(
     val releaseInfo = updateState.latestRelease
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            text = "소프트웨어 업데이트",
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 8.dp)
-        )
+        OneUiSectionHeader("앱 정보")
 
         OneUiGroupedCard {
             Row(
@@ -2338,9 +2425,9 @@ private fun UpdateGroupedSection(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("${BuildConfig.APP_DISPLAY_NAME} 앱 버전", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                    Text("앱 버전", style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
                     Text(
-                        text = "v${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}",
+                        text = "v${BuildConfig.VERSION_NAME}",
                         style = MaterialTheme.typography.bodySmall.tabular(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -2352,7 +2439,7 @@ private fun UpdateGroupedSection(
                 ) {
                     Text(
                         when {
-                            !supportsInAppApkInstall -> "Play 스토어"
+                            !supportsInAppApkInstall -> "스토어 열기"
                             updateState.checking -> "확인 중..."
                             else -> "업데이트 확인"
                         }
@@ -2362,7 +2449,7 @@ private fun UpdateGroupedSection(
 
             if (!supportsInAppApkInstall) {
                 Text(
-                    text = "Google Play 스토어에서 자동 업데이트 및 최신 버전을 확인할 수 있습니다.",
+                    text = "Play 스토어에서 최신 버전을 확인해요.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2396,7 +2483,7 @@ private fun UpdateGroupedSection(
                                 .clip(CircleShape)
                         )
                         Text(
-                            "다운로드 및 SHA-256 검증 중... ${updateState.downloadProgress}%",
+                            "다운로드 중... ${updateState.downloadProgress}%",
                             style = MaterialTheme.typography.labelSmall.tabular(),
                             color = MaterialTheme.colorScheme.primary
                         )
@@ -2409,16 +2496,16 @@ private fun UpdateGroupedSection(
                             ) {
                                 Icon(Icons.Rounded.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("1탭 다운로드 및 설치")
+                                Text("지금 업데이트")
                             }
                             OutlinedButton(onClick = { onOpenReleasePage(releaseInfo.htmlUrl) }, shape = CircleShape) {
-                                Text("릴리즈")
+                                Text("변경 내용")
                             }
                         }
                     }
                 } else if (releaseInfo != null && !updateState.checking) {
                     TextButton(onClick = { onOpenReleasePage(releaseInfo.htmlUrl) }) {
-                        Text("GitHub 릴리즈 보기 (${releaseInfo.tagName})")
+                        Text("변경 내용 보기 (${releaseInfo.tagName})")
                     }
                 }
             }
@@ -2434,8 +2521,8 @@ private fun copyToClipboard(context: Context, label: String, text: String) {
 private fun shareText(context: Context, text: String) {
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
-        putExtra(Intent.EXTRA_SUBJECT, "${BuildConfig.APP_DISPLAY_NAME} 진단 로그")
+        putExtra(Intent.EXTRA_SUBJECT, "${BuildConfig.APP_DISPLAY_NAME} 연결 로그")
         putExtra(Intent.EXTRA_TEXT, text)
     }
-    context.startActivity(Intent.createChooser(intent, "진단 로그 공유"))
+    context.startActivity(Intent.createChooser(intent, "연결 로그 공유"))
 }

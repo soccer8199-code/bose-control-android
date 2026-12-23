@@ -65,7 +65,7 @@ object UpdateChecker {
     ): Result<File> = withContext(Dispatchers.IO) {
         runCatching {
             val downloadUrl = release.apkDownloadUrl
-                ?: throw IllegalStateException("릴리즈에 다운로드 가능한 APK가 없습니다.")
+                ?: throw IllegalStateException("설치 파일을 찾지 못했어요.")
             val fileName = release.apkFileName ?: "BoseControl-${release.tagName}.apk"
 
             val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
@@ -80,7 +80,7 @@ object UpdateChecker {
             val conn = openFollowingRedirects(downloadUrl, acceptHeader = "application/octet-stream")
             try {
                 val code = conn.responseCode
-                require(code in 200..299) { "APK 다운로드 실패 (HTTP $code)" }
+                require(code in 200..299) { "파일을 다운로드하지 못했어요. 잠시 후 다시 시도해 주세요." }
 
                 val total = conn.contentLengthLong.takeIf { it > 0 } ?: release.apkSizeBytes
                 var readSoFar = 0L
@@ -112,7 +112,7 @@ object UpdateChecker {
             val fileSize = tempFile.length()
             if (fileSize <= MIN_VALID_APK_BYTES) {
                 tempFile.delete()
-                throw IllegalStateException("다운로드된 APK 크기가 비정상적입니다 (${fileSize}B).")
+                throw IllegalStateException("파일이 올바르게 다운로드되지 않았어요. 다시 시도해 주세요.")
             }
             val expectedSha = release.expectedSha256?.trim()?.lowercase()
             if (!expectedSha.isNullOrEmpty() && expectedSha.length == 64) {
@@ -120,13 +120,13 @@ object UpdateChecker {
                 if (actualSha != expectedSha) {
                     tempFile.delete()
                     throw IllegalStateException(
-                        "APK SHA-256 무결성 검증 실패 (기대 ${expectedSha.take(10)}…, 실제 ${actualSha.take(10)}…)"
+                        "파일 확인에 실패했어요. 다시 다운로드해 주세요."
                     )
                 }
             }
 
             if (destFile.exists()) destFile.delete()
-            check(tempFile.renameTo(destFile)) { "다운로드 파일 저장에 실패했습니다." }
+            check(tempFile.renameTo(destFile)) { "파일을 저장하지 못했어요." }
             onProgress(100)
             destFile
         }
@@ -188,7 +188,7 @@ object UpdateChecker {
         val conn = openFollowingRedirects(urlString, acceptHeader)
         return try {
             val code = conn.responseCode
-            require(code in 200..299) { "GitHub API 응답 오류 (HTTP $code)" }
+            require(code in 200..299) { "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요." }
             conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
         } finally {
             conn.disconnect()
@@ -210,12 +210,12 @@ object UpdateChecker {
             if (code in 300..399) {
                 val location = conn.getHeaderField("Location")
                 conn.disconnect()
-                require(!location.isNullOrBlank()) { "리다이렉트 위치가 비어 있습니다." }
+                require(!location.isNullOrBlank()) { "서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요." }
                 currentUrl = URL(URL(currentUrl), location).toString()
             } else {
                 return conn
             }
         }
-        throw IllegalStateException("리다이렉트 횟수 제한을 초과했습니다.")
+        throw IllegalStateException("서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요.")
     }
 }

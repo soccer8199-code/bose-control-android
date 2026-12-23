@@ -59,7 +59,7 @@ object UpdateLogic {
     ): Result<ReleaseMetadata> = runCatching {
         val root = JSONObject(jsonString)
         val tagName = root.optString("tag_name", "").trim()
-        require(tagName.isNotEmpty()) { "릴리즈 태그(tag_name)가 비어 있습니다." }
+        require(tagName.isNotEmpty()) { "업데이트 정보를 읽지 못했어요." }
 
         val title = root.optString("name", tagName).trim().ifEmpty { tagName }
         val body = root.optString("body", "").trim()
@@ -138,7 +138,7 @@ object UpdateLogic {
     fun onCheckStarted(current: UpdateUiState, silent: Boolean): UpdateUiState = current.copy(
         checking = true,
         errorMessage = if (silent) current.errorMessage else null,
-        statusMessage = if (silent) current.statusMessage else "최신 버전을 확인하는 중..."
+        statusMessage = if (silent) current.statusMessage else "최신 버전 확인 중..."
     )
 
     fun onCheckSucceeded(
@@ -153,8 +153,8 @@ object UpdateLogic {
         latestRelease = release,
         errorMessage = null,
         statusMessage = when {
-            release.isNewerThanCurrent -> "새 버전 ${release.tagName}을 설치할 수 있습니다."
-            !silent -> "현재 최신 버전(v$currentVersionName)입니다."
+            release.isNewerThanCurrent -> "새 버전(${release.tagName})을 설치할 수 있어요."
+            !silent -> "최신 버전(v$currentVersionName)을 사용 중이에요."
             else -> current.statusMessage
         }
     )
@@ -169,7 +169,7 @@ object UpdateLogic {
     } else {
         current.copy(
             checking = false,
-            errorMessage = reason?.takeIf { it.isNotBlank() } ?: "업데이트 확인에 실패했습니다.",
+            errorMessage = reason?.takeIf { it.isNotBlank() } ?: "업데이트를 확인하지 못했어요.",
             statusMessage = null
         )
     }

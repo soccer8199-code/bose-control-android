@@ -80,10 +80,10 @@ class BoseActionService : Service() {
             if (existing == null) {
                 val ch = NotificationChannel(
                     CHANNEL_ID,
-                    "BoseControl 백그라운드 제어",
+                    "헤드폰 빠른 제어",
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
-                    description = "홈 화면 위젯 및 퀵세팅 타일 명령 전송"
+                    description = "위젯과 빠른 설정으로 조작할 때 표시"
                     setShowBadge(false)
                 }
                 nm.createNotificationChannel(ch)
@@ -95,7 +95,7 @@ class BoseActionService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_bose_headphones)
             .setContentTitle(BuildConfig.APP_DISPLAY_NAME)
-            .setContentText("헤드폰에 설정을 적용하는 중...")
+            .setContentText("헤드폰 설정 적용 중...")
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)

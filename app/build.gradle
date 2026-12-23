@@ -62,8 +62,8 @@ android {
         applicationId 'com.bosecontrol'
         minSdk 24
         targetSdk 34
-        versionCode 12
-        versionName '0.6.0'
+        versionCode 13
+        versionName '0.6.1'
 
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         vectorDrawables {
@@ -107,9 +107,9 @@ android {
             buildConfigField 'String', 'ADMOB_BANNER_ID', '""'
             buildConfigField 'String', 'ADMOB_REWARDED_ID', '""'
             resValue 'string', 'app_name', 'BoseControl'
-            resValue 'string', 'tile_label', 'Bose 프리셋'
-            resValue 'string', 'widget_full_label', 'BoseControl 올인원 (4×2)'
-            resValue 'string', 'widget_compact_label', 'BoseControl 컴팩트 (4×1)'
+            resValue 'string', 'tile_label', 'Bose 모드'
+            resValue 'string', 'widget_full_label', 'BoseControl 기본 (4×2)'
+            resValue 'string', 'widget_compact_label', 'BoseControl 미니 (4×1)'
             proguardFiles 'proguard-github.pro'
             if (githubSigning.valid) {
                 signingConfig signingConfigs.githubRelease
@@ -124,9 +124,9 @@ android {
             buildConfigField 'String', 'ADMOB_BANNER_ID', "\"${admobBannerId}\""
             buildConfigField 'String', 'ADMOB_REWARDED_ID', "\"${admobRewardedId}\""
             resValue 'string', 'app_name', playAppName
-            resValue 'string', 'tile_label', "${playAppName} 프리셋"
-            resValue 'string', 'widget_full_label', "${playAppName} 올인원 (4×2)"
-            resValue 'string', 'widget_compact_label', "${playAppName} 컴팩트 (4×1)"
+            resValue 'string', 'tile_label', "${playAppName} 모드"
+            resValue 'string', 'widget_full_label', "${playAppName} 기본 (4×2)"
+            resValue 'string', 'widget_compact_label', "${playAppName} 미니 (4×1)"
             manifestPlaceholders = [admobAppId: admobAppId]
             if (playSigning.valid) {
                 signingConfig signingConfigs.playRelease

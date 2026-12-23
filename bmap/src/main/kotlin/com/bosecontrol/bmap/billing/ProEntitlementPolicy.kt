@@ -3,10 +3,10 @@ package com.bosecontrol.bmap.billing
 import com.bosecontrol.bmap.ads.AdFreeRewardPolicy
 
 enum class ProFeature(val labelKo: String) {
-    TEN_BAND_EQ("10밴드 정밀 EQ"),
-    CUSTOM_PRESET_CRUD("커스텀 프리셋 편집 · 10밴드 연동"),
-    HOME_WIDGET_AND_TILE("홈 화면 위젯 · 퀵세팅 타일"),
-    AD_FREE("광고 영구 제거")
+    TEN_BAND_EQ("세부 10밴드 EQ"),
+    CUSTOM_PRESET_CRUD("나만의 프리셋 편집"),
+    HOME_WIDGET_AND_TILE("위젯 · 빠른 설정"),
+    AD_FREE("광고 제거")
 }
 
 data class ProEntitlementState(
@@ -43,7 +43,7 @@ data class ProEntitlementState(
 
     companion object {
         const val PRO_PRODUCT_ID = "qctap_pro_lifetime"
-        const val DEFAULT_PRICE_FALLBACK_KO = "₩5,900 (스토어 연결 대기)"
+        const val DEFAULT_PRICE_FALLBACK_KO = "₩5,900"
     }
 }
 

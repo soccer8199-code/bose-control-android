@@ -58,10 +58,10 @@ object BuiltInPresets {
     val defaultSituationPresets: List<SituationPreset> = listOf(
         SituationPreset(
             id = ID_BUS,
-            name = "버스·저주파 완화",
+            name = "버스·차량",
             shortName = "버스",
             iconKey = "bus",
-            description = "이압·방지턱 퍽소리 방지",
+            description = "울림·바람 소리 줄이기",
             ancLevel = 6,
             modeHint = HeadphoneMode.CUSTOM,
             windBlock = true,
@@ -73,10 +73,10 @@ object BuiltInPresets {
         ),
         SituationPreset(
             id = ID_FOCUS,
-            name = "완전 집중",
+            name = "집중",
             shortName = "집중",
             iconKey = "focus",
-            description = "업무·독서·원음 집중",
+            description = "소음 최대 차단",
             ancLevel = 10,
             modeHint = HeadphoneMode.QUIET,
             windBlock = false,
@@ -88,10 +88,10 @@ object BuiltInPresets {
         ),
         SituationPreset(
             id = ID_CINEMA,
-            name = "영화·영상 몰입",
+            name = "영화",
             shortName = "영화",
             iconKey = "cinema",
-            description = "책상·소파 OTT 몰입",
+            description = "영상에 맞는 공간 음향",
             ancLevel = 9,
             modeHint = HeadphoneMode.CUSTOM,
             windBlock = false,
@@ -103,10 +103,10 @@ object BuiltInPresets {
         ),
         SituationPreset(
             id = ID_WALK_SUBWAY,
-            name = "도보·지하철 이동",
+            name = "산책·이동",
             shortName = "이동",
             iconKey = "walk",
-            description = "이동 중 음악·바람 차단",
+            description = "바람 차단 · 머리 추적",
             ancLevel = 9,
             modeHint = HeadphoneMode.CUSTOM,
             windBlock = true,
@@ -118,10 +118,10 @@ object BuiltInPresets {
         ),
         SituationPreset(
             id = ID_CAFE,
-            name = "카페·사무실 대화",
-            shortName = "대화",
+            name = "카페",
+            shortName = "카페",
             iconKey = "cafe",
-            description = "주변 소리 적당히 허용",
+            description = "주변 소리와 자연스럽게",
             ancLevel = 4,
             modeHint = HeadphoneMode.CUSTOM,
             windBlock = false,
@@ -133,10 +133,10 @@ object BuiltInPresets {
         ),
         SituationPreset(
             id = ID_AWARE,
-            name = "외부 투명 (Aware)",
-            shortName = "투명",
+            name = "주변 소리",
+            shortName = "주변",
             iconKey = "aware",
-            description = "외부 소리 선명하게 듣기",
+            description = "바깥 소리 또렷하게",
             ancLevel = 0,
             modeHint = HeadphoneMode.AWARE,
             windBlock = false,
@@ -151,51 +151,51 @@ object BuiltInPresets {
     val defaultEqPresets: List<EqPreset> = listOf(
         EqPreset(
             id = "eq_flat",
-            name = "원음 플랫 (Flat)",
-            subtitle = "보정 없는 기본 밸런스",
+            name = "기본",
+            subtitle = "원래 소리 그대로",
             eq = EqSettings(0, 0, 0),
             isBuiltIn = true
         ),
         EqPreset(
             id = "eq_balanced_clean",
-            name = "밸런스·오디오파일",
-            subtitle = "2세대 기본 저음 부밍 완화, 해상도·개방감 향상",
+            name = "선명하게",
+            subtitle = "저음 울림을 줄여 깔끔하게",
             eq = EqSettings(-2, 0, 2),
             isBuiltIn = true
         ),
         EqPreset(
             id = "eq_low_fatigue",
-            name = "장시간 클린",
-            subtitle = "장시간 청취 시 치찰음·피로 최소화",
+            name = "편안하게",
+            subtitle = "오래 들어도 귀가 편한 소리",
             eq = EqSettings(-1, 1, -1),
             isBuiltIn = true
         ),
         EqPreset(
             id = "eq_vocal",
-            name = "보컬·팟캐스트",
-            subtitle = "사람 목소리·대사 명료도 집중",
+            name = "목소리",
+            subtitle = "보컬과 대사를 또렷하게",
             eq = EqSettings(-2, 3, 1),
             isBuiltIn = true
         ),
         EqPreset(
             id = "eq_vshape",
-            name = "팝·힙합·EDM 펀치",
-            subtitle = "클리핑 안전 범위 내 타격감 강화",
+            name = "풍부한 저음",
+            subtitle = "리듬과 저음을 힘있게",
             eq = EqSettings(3, -1, 2),
             isBuiltIn = true
         ),
         EqPreset(
             id = "eq_cinema",
-            name = "시네마·대사",
-            subtitle = "웅장한 저역 + 대사 전달력 동시 강화",
+            name = "영화",
+            subtitle = "웅장한 효과음과 또렷한 대사",
             eq = EqSettings(3, 2, 1),
-            tip = "몰입 오디오(정적/동적) 사용 시 고음(Treble)을 -1 낮추면 치찰음이 줄어듭니다.",
+            tip = "공간 음향이 켜져 있어요. 고음을 1단계 낮추면 더 부드럽게 들려요.",
             isBuiltIn = true
         ),
         EqPreset(
             id = "eq_bus_rumble",
-            name = "버스 저주파 컷",
-            subtitle = "차체 저주파 공진 피로 최소화",
+            name = "울림 줄이기",
+            subtitle = "버스·기차의 웅웅거림 완화",
             eq = EqSettings(-3, 0, 1),
             isBuiltIn = true
         )

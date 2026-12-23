@@ -1,9 +1,14 @@
 package com.bosecontrol.bmap.protocol
 
-enum class SpatialMode(val wireValue: Int, val displayNameKo: String, val shortLabelKo: String) {
-    OFF(0, "끔 (Off)", "끔"),
-    STILL(1, "정적 (Still)", "정적"),
-    MOTION(2, "동적 (Motion)", "동적");
+enum class SpatialMode(
+    val wireValue: Int,
+    val displayNameKo: String,
+    val shortLabelKo: String,
+    val widgetShortLabelKo: String
+) {
+    OFF(0, "끔", "끔", "끔"),
+    STILL(1, "고정", "고정", "고정"),
+    MOTION(2, "머리 추적", "머리 추적", "추적");
 
     fun next(): SpatialMode = when (this) {
         OFF -> STILL
@@ -17,11 +22,11 @@ enum class SpatialMode(val wireValue: Int, val displayNameKo: String, val shortL
 }
 
 enum class HeadphoneMode(val wireIndex: Int, val displayNameKo: String) {
-    QUIET(0, "Quiet (완전 차단)"),
-    AWARE(1, "Aware (외부 투명)"),
-    IMMERSION(2, "Immersion (몰입)"),
-    CINEMA(3, "Cinema (시네마)"),
-    CUSTOM(0xFF, "Custom (사용자)"),
+    QUIET(0, "조용하게"),
+    AWARE(1, "주변 소리"),
+    IMMERSION(2, "공간 음향"),
+    CINEMA(3, "영화"),
+    CUSTOM(0xFF, "직접 설정"),
     UNKNOWN(-1, "알 수 없음");
 
     companion object {
@@ -30,9 +35,9 @@ enum class HeadphoneMode(val wireIndex: Int, val displayNameKo: String) {
 }
 
 enum class EqBand(val bandId: Int, val labelKo: String) {
-    BASS(0, "저음 (Bass)"),
-    MID(1, "중음 (Mid)"),
-    TREBLE(2, "고음 (Treble)");
+    BASS(0, "저음"),
+    MID(1, "중음"),
+    TREBLE(2, "고음");
 
     companion object {
         fun fromId(id: Int): EqBand? = entries.firstOrNull { it.bandId == id }
@@ -94,10 +99,10 @@ data class CncState(
  * [1.6] Discrete ANR mode used by QC35 and QC35 II.
  */
 enum class AnrMode(val wireByte: Byte, val displayNameKo: String, val shortLabelKo: String) {
-    OFF(0x00, "끔 (Off)", "끔"),
-    HIGH(0x01, "강함 (High)", "강함"),
-    WIND(0x02, "바람 (Wind)", "바람"),
-    LOW(0x03, "약함 (Low)", "약함");
+    OFF(0x00, "끔", "끔"),
+    HIGH(0x01, "강함", "강함"),
+    WIND(0x02, "바람", "바람"),
+    LOW(0x03, "약함", "약함");
 
     companion object {
         val displayOrder: List<AnrMode> = listOf(HIGH, LOW, WIND, OFF)

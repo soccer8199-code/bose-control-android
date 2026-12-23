@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Samsung One UI 7 Light fallback (API 24-30) -->
-    <color name="widget_border">#14000000</color>
-    <color name="widget_text_primary">#11141A</color>
-    <color name="widget_text_secondary">#5A6270</color>
-    <color name="widget_chip_bg">#0E000000</color>
-    <color name="widget_chip_inactive_text">#1D232E</color>
-    <color name="widget_track_bg">#16000000</color>
-    <color name="widget_track_tick">#33000000</color>
-    <color name="widget_accent">#0381FE</color>
+    <!-- Samsung One UI 7 Light fallback (API 24-30) - crisp cool-gray separation -->
+    <color name="widget_border">#290F172A</color>
+    <color name="widget_text_primary">#0F172A</color>
+    <color name="widget_text_secondary">#4B5565</color>
+    <color name="widget_chip_bg">#1A0F172A</color>
+    <color name="widget_chip_inactive_text">#1E293B</color>
+    <color name="widget_track_bg">#220F172A</color>
+    <color name="widget_track_tick">#470F172A</color>
+    <color name="widget_accent">#0072E8</color>
     <color name="widget_chip_active_text">#FFFFFF</color>
     <color name="widget_thumb_dot">#E6FFFFFF</color>
-    <color name="widget_connected_dot">#16A34A</color>
-    <color name="widget_busy_dot">#D97706</color>
-    <color name="widget_idle_dot">#8E96A4</color>
+    <color name="widget_connected_dot">#15803D</color>
+    <color name="widget_busy_dot">#B45309</color>
+    <color name="widget_idle_dot">#64748B</color>
 </resources>

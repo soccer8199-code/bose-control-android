@@ -26,7 +26,7 @@ class BoseQuickTileService : TileService() {
             val paywallIntent = Intent(applicationContext, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 putExtra(MainActivity.EXTRA_OPEN_PRO_PAYWALL, true)
-                putExtra(MainActivity.EXTRA_PAYWALL_FEATURE_LABEL, "퀵세팅 타일")
+                putExtra(MainActivity.EXTRA_PAYWALL_FEATURE_LABEL, "빠른 설정 타일")
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 val pi = PendingIntent.getActivity(
@@ -54,9 +54,9 @@ class BoseQuickTileService : TileService() {
         val prefs = AppPreferences(applicationContext)
         val proUnlocked = prefs.hasProAccessNow(BuildConfig.IS_PLAY_FLAVOR)
         if (!proUnlocked) {
-            tile.label = "QCTap Pro"
+            tile.label = "QCTap"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                tile.subtitle = "잠금 해제 필요"
+                tile.subtitle = "Pro 필요"
             }
             tile.state = Tile.STATE_INACTIVE
             tile.updateTile()
@@ -64,11 +64,11 @@ class BoseQuickTileService : TileService() {
         }
 
         val state = prefs.loadCachedState()
-        val label = state.activePresetName ?: "Bose 프리셋"
+        val label = state.activePresetName ?: "헤드폰 모드"
         tile.label = label
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val bat = state.batteryPercent?.let { " · $it%" } ?: ""
-            tile.subtitle = "ANC ${state.ancLevel}$bat"
+            tile.subtitle = "노캔 ${state.ancLevel}$bat"
         }
         tile.state = if (state.connected) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.updateTile()

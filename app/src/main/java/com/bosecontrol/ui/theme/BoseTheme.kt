@@ -5,45 +5,59 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import com.bosecontrol.bmap.theme.ContrastMath
+import com.bosecontrol.bmap.theme.OneUiColorSpec
 
 /**
- * Samsung One UI 7 + Material You Minimal design tokens.
- * - Light canvas: #F2F3F7, elevated cards: #FFFFFF, Samsung Blue fallback: #0381FE
- * - Dark canvas: #08090C, elevated cards: #1A1C22, Samsung Blue dark fallback: #59A9FF
- * - Android 12+: Uses Material You dynamic accent tokens while preserving crisp One UI tonal depth.
+ * Samsung One UI 7 + Material You Minimal 3-tier design tokens.
+ * - Tier 0 Canvas -> Tier 1 Card (+ 1dp border & light shadow) -> Tier 2 Control/Track
+ * - Android 12+: Applies Material You dynamic accent ONLY to primary* (with luminance guard),
+ *   strictly preserving 3-tier neutral contrast and semantic green/amber/red tones.
  */
 object OneUiTokens {
-    val LightCanvas = Color(0xFFF2F3F7)
-    val LightCard = Color(0xFFFFFFFF)
-    val LightSubtleSurface = Color(0xFFE7E9F0)
-    val LightDivider = Color(0xFFE3E6EE)
-    val LightTextPrimary = Color(0xFF0E1116)
-    val LightTextSecondary = Color(0xFF5D6472)
+    val LightCanvas = Color(OneUiColorSpec.LIGHT_CANVAS)
+    val LightCard = Color(OneUiColorSpec.LIGHT_CARD)
+    val LightCardBorder = Color(OneUiColorSpec.LIGHT_CARD_BORDER)
+    val LightSubtleSurface = Color(OneUiColorSpec.LIGHT_SUBTLE_SURFACE)
+    val LightTrackStrong = Color(OneUiColorSpec.LIGHT_TRACK_STRONG)
+    val LightDivider = Color(OneUiColorSpec.LIGHT_DIVIDER)
+    val LightControlOutline = Color(OneUiColorSpec.LIGHT_CONTROL_OUTLINE)
+    val LightTextPrimary = Color(OneUiColorSpec.LIGHT_TEXT_PRIMARY)
+    val LightTextSecondary = Color(OneUiColorSpec.LIGHT_TEXT_SECONDARY)
 
-    val DarkCanvas = Color(0xFF08090C)
-    val DarkCard = Color(0xFF1A1C22)
-    val DarkSubtleSurface = Color(0xFF252831)
-    val DarkDivider = Color(0xFF2C303B)
-    val DarkTextPrimary = Color(0xFFF4F6FA)
-    val DarkTextSecondary = Color(0xFF9BA3B4)
+    val DarkCanvas = Color(OneUiColorSpec.DARK_CANVAS)
+    val DarkCard = Color(OneUiColorSpec.DARK_CARD)
+    val DarkCardBorder = Color(OneUiColorSpec.DARK_CARD_BORDER)
+    val DarkSubtleSurface = Color(OneUiColorSpec.DARK_SUBTLE_SURFACE)
+    val DarkTrackStrong = Color(OneUiColorSpec.DARK_TRACK_STRONG)
+    val DarkDivider = Color(OneUiColorSpec.DARK_DIVIDER)
+    val DarkControlOutline = Color(OneUiColorSpec.DARK_CONTROL_OUTLINE)
+    val DarkTextPrimary = Color(OneUiColorSpec.DARK_TEXT_PRIMARY)
+    val DarkTextSecondary = Color(OneUiColorSpec.DARK_TEXT_SECONDARY)
 
-    val SamsungBlueLight = Color(0xFF0381FE)
-    val SamsungBlueContainerLight = Color(0xFFDCEBFF)
-    val SamsungBlueOnContainerLight = Color(0xFF003B78)
+    val SamsungBlueLight = Color(OneUiColorSpec.LIGHT_PRIMARY)
+    val SamsungBlueContainerLight = Color(OneUiColorSpec.LIGHT_PRIMARY_CONTAINER)
+    val SamsungBlueOnContainerLight = Color(OneUiColorSpec.LIGHT_ON_PRIMARY_CONTAINER)
 
-    val SamsungBlueDark = Color(0xFF59A9FF)
-    val SamsungBlueContainerDark = Color(0xFF13335A)
-    val SamsungBlueOnContainerDark = Color(0xFFD6E9FF)
+    val SamsungBlueDark = Color(OneUiColorSpec.DARK_PRIMARY)
+    val SamsungBlueContainerDark = Color(OneUiColorSpec.DARK_PRIMARY_CONTAINER)
+    val SamsungBlueOnContainerDark = Color(OneUiColorSpec.DARK_ON_PRIMARY_CONTAINER)
 
-    val ConnectedGreenLight = Color(0xFF16A34A)
-    val ConnectedGreenDark = Color(0xFF34D399)
+    val ConnectedGreenLight = Color(OneUiColorSpec.LIGHT_SECONDARY)
+    val ConnectedGreenDark = Color(OneUiColorSpec.DARK_SECONDARY)
 
     val HeroCorner = 28.dp
     val GroupCorner = 26.dp
@@ -52,58 +66,120 @@ object OneUiTokens {
     val SheetTopCorner = 28.dp
 }
 
+@Immutable
+data class OneUiChromeTokens(
+    val isDark: Boolean,
+    val cardBorder: Color,
+    val controlBorder: Color,
+    val bottomBarBorder: Color,
+    val cardShadowElevation: Dp,
+    val tileShadowElevation: Dp,
+    val cardShadowColor: Color,
+    val trackStrong: Color,
+    val chartBackground: Color,
+    val chartGridMajor: Color,
+    val chartGridMinor: Color
+)
+
+private val LightOneUiChrome = OneUiChromeTokens(
+    isDark = false,
+    cardBorder = OneUiTokens.LightCardBorder,
+    controlBorder = OneUiTokens.LightControlOutline,
+    bottomBarBorder = OneUiTokens.LightCardBorder,
+    cardShadowElevation = 1.5.dp,
+    tileShadowElevation = 1.dp,
+    cardShadowColor = Color(OneUiColorSpec.LIGHT_SHADOW_TINT),
+    trackStrong = OneUiTokens.LightTrackStrong,
+    chartBackground = Color(OneUiColorSpec.LIGHT_CHART_BG),
+    chartGridMajor = Color(OneUiColorSpec.LIGHT_CHART_GRID_MAJOR),
+    chartGridMinor = Color(OneUiColorSpec.LIGHT_CHART_GRID_MINOR)
+)
+
+private val DarkOneUiChrome = OneUiChromeTokens(
+    isDark = true,
+    cardBorder = OneUiTokens.DarkCardBorder,
+    controlBorder = OneUiTokens.DarkControlOutline,
+    bottomBarBorder = OneUiTokens.DarkCardBorder,
+    cardShadowElevation = 0.dp,
+    tileShadowElevation = 0.dp,
+    cardShadowColor = Color.Transparent,
+    trackStrong = OneUiTokens.DarkTrackStrong,
+    chartBackground = Color(OneUiColorSpec.DARK_CHART_BG),
+    chartGridMajor = Color(OneUiColorSpec.DARK_CHART_GRID_MAJOR),
+    chartGridMinor = Color(OneUiColorSpec.DARK_CHART_GRID_MINOR)
+)
+
+val LocalOneUiChrome = staticCompositionLocalOf { LightOneUiChrome }
+
+object OneUiTheme {
+    val chrome: OneUiChromeTokens
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalOneUiChrome.current
+}
+
 private val OneUiDarkScheme = darkColorScheme(
     primary = OneUiTokens.SamsungBlueDark,
-    onPrimary = Color(0xFF042244),
+    onPrimary = Color(OneUiColorSpec.DARK_ON_PRIMARY),
     primaryContainer = OneUiTokens.SamsungBlueContainerDark,
     onPrimaryContainer = OneUiTokens.SamsungBlueOnContainerDark,
     secondary = OneUiTokens.ConnectedGreenDark,
-    onSecondary = Color(0xFF052E1E),
-    secondaryContainer = Color(0xFF0F3B2B),
-    onSecondaryContainer = Color(0xFFC8F7E3),
-    tertiary = Color(0xFFFBBF24),
-    onTertiary = Color(0xFF422006),
-    tertiaryContainer = Color(0xFF3A2B0E),
-    onTertiaryContainer = Color(0xFFFDE68A),
+    onSecondary = Color(OneUiColorSpec.DARK_ON_SECONDARY),
+    secondaryContainer = Color(OneUiColorSpec.DARK_SECONDARY_CONTAINER),
+    onSecondaryContainer = Color(OneUiColorSpec.DARK_ON_SECONDARY_CONTAINER),
+    tertiary = Color(OneUiColorSpec.DARK_TERTIARY),
+    onTertiary = Color(OneUiColorSpec.DARK_ON_TERTIARY),
+    tertiaryContainer = Color(OneUiColorSpec.DARK_TERTIARY_CONTAINER),
+    onTertiaryContainer = Color(OneUiColorSpec.DARK_ON_TERTIARY_CONTAINER),
     background = OneUiTokens.DarkCanvas,
     onBackground = OneUiTokens.DarkTextPrimary,
     surface = OneUiTokens.DarkCard,
     onSurface = OneUiTokens.DarkTextPrimary,
     surfaceVariant = OneUiTokens.DarkSubtleSurface,
     onSurfaceVariant = OneUiTokens.DarkTextSecondary,
-    outline = OneUiTokens.DarkDivider,
-    outlineVariant = Color(0xFF23262F),
-    error = Color(0xFFFF7B7B),
-    onError = Color(0xFF470C0C),
-    errorContainer = Color(0xFF3E181B),
-    onErrorContainer = Color(0xFFFFD8D8)
+    surfaceContainerLowest = OneUiTokens.DarkCanvas,
+    surfaceContainerLow = OneUiTokens.DarkCard,
+    surfaceContainer = OneUiTokens.DarkSubtleSurface,
+    surfaceContainerHigh = OneUiTokens.DarkSubtleSurface,
+    surfaceContainerHighest = OneUiTokens.DarkTrackStrong,
+    outline = OneUiTokens.DarkControlOutline,
+    outlineVariant = OneUiTokens.DarkDivider,
+    error = Color(OneUiColorSpec.DARK_ERROR),
+    onError = Color(OneUiColorSpec.DARK_ON_ERROR),
+    errorContainer = Color(OneUiColorSpec.DARK_ERROR_CONTAINER),
+    onErrorContainer = Color(OneUiColorSpec.DARK_ON_ERROR_CONTAINER)
 )
 
 private val OneUiLightScheme = lightColorScheme(
     primary = OneUiTokens.SamsungBlueLight,
-    onPrimary = Color(0xFFFFFFFF),
+    onPrimary = Color(OneUiColorSpec.LIGHT_ON_PRIMARY),
     primaryContainer = OneUiTokens.SamsungBlueContainerLight,
     onPrimaryContainer = OneUiTokens.SamsungBlueOnContainerLight,
     secondary = OneUiTokens.ConnectedGreenLight,
-    onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFDCFCE7),
-    onSecondaryContainer = Color(0xFF14532D),
-    tertiary = Color(0xFFD97706),
-    onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFEF3C7),
-    onTertiaryContainer = Color(0xFF78350F),
+    onSecondary = Color(OneUiColorSpec.LIGHT_ON_SECONDARY),
+    secondaryContainer = Color(OneUiColorSpec.LIGHT_SECONDARY_CONTAINER),
+    onSecondaryContainer = Color(OneUiColorSpec.LIGHT_ON_SECONDARY_CONTAINER),
+    tertiary = Color(OneUiColorSpec.LIGHT_TERTIARY),
+    onTertiary = Color(OneUiColorSpec.LIGHT_ON_TERTIARY),
+    tertiaryContainer = Color(OneUiColorSpec.LIGHT_TERTIARY_CONTAINER),
+    onTertiaryContainer = Color(OneUiColorSpec.LIGHT_ON_TERTIARY_CONTAINER),
     background = OneUiTokens.LightCanvas,
     onBackground = OneUiTokens.LightTextPrimary,
     surface = OneUiTokens.LightCard,
     onSurface = OneUiTokens.LightTextPrimary,
     surfaceVariant = OneUiTokens.LightSubtleSurface,
     onSurfaceVariant = OneUiTokens.LightTextSecondary,
-    outline = OneUiTokens.LightDivider,
-    outlineVariant = Color(0xFFECEEF4),
-    error = Color(0xFFDC2626),
-    onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFEE2E2),
-    onErrorContainer = Color(0xFF7F1D1D)
+    surfaceContainerLowest = OneUiTokens.LightCard,
+    surfaceContainerLow = OneUiTokens.LightCanvas,
+    surfaceContainer = OneUiTokens.LightSubtleSurface,
+    surfaceContainerHigh = OneUiTokens.LightSubtleSurface,
+    surfaceContainerHighest = OneUiTokens.LightTrackStrong,
+    outline = OneUiTokens.LightControlOutline,
+    outlineVariant = OneUiTokens.LightDivider,
+    error = Color(OneUiColorSpec.LIGHT_ERROR),
+    onError = Color(OneUiColorSpec.LIGHT_ON_ERROR),
+    errorContainer = Color(OneUiColorSpec.LIGHT_ERROR_CONTAINER),
+    onErrorContainer = Color(OneUiColorSpec.LIGHT_ON_ERROR_CONTAINER)
 )
 
 fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
@@ -116,23 +192,22 @@ fun BoseControlTheme(
 ) {
     val context = LocalContext.current
     val baseScheme = if (darkTheme) OneUiDarkScheme else OneUiLightScheme
+    val chromeTokens = if (darkTheme) DarkOneUiChrome else LightOneUiChrome
 
     val colorScheme = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         val dyn = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        // Harmonize Material You dynamic accents onto One UI's crisp neutral tonal depth hierarchy
+        val safePrimaryContainerArgb = ContrastMath.harmonizePrimaryContainer(
+            candidateArgb = dyn.primaryContainer.toArgb().toLong() and 0xFFFFFFFFL,
+            primaryArgb = dyn.primary.toArgb().toLong() and 0xFFFFFFFFL,
+            fallbackArgb = baseScheme.primaryContainer.toArgb().toLong() and 0xFFFFFFFFL,
+            darkTheme = darkTheme
+        )
+        // Extract ONLY dynamic primary* accents; keep neutral 3-tier depth + semantic colors rock-solid.
         baseScheme.copy(
             primary = dyn.primary,
             onPrimary = dyn.onPrimary,
-            primaryContainer = dyn.primaryContainer,
-            onPrimaryContainer = dyn.onPrimaryContainer,
-            secondary = dyn.secondary,
-            onSecondary = dyn.onSecondary,
-            secondaryContainer = dyn.secondaryContainer,
-            onSecondaryContainer = dyn.onSecondaryContainer,
-            tertiary = dyn.tertiary,
-            onTertiary = dyn.onTertiary,
-            tertiaryContainer = dyn.tertiaryContainer,
-            onTertiaryContainer = dyn.onTertiaryContainer
+            primaryContainer = Color(safePrimaryContainerArgb),
+            onPrimaryContainer = dyn.onPrimaryContainer
         )
     } else {
         baseScheme
@@ -150,8 +225,10 @@ fun BoseControlTheme(
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        content = content
-    )
+    CompositionLocalProvider(LocalOneUiChrome provides chromeTokens) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            content = content
+        )
+    }
 }

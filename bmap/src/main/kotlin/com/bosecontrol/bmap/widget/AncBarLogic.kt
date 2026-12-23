@@ -49,9 +49,9 @@ object AncBarLogic {
     fun nextSpatial(current: SpatialMode): SpatialMode = current.next()
 
     fun formatAncBadge(ancLevel: Int): String = when (val c = clampAnc(ancLevel)) {
-        0 -> "ANC 0 (투명)"
-        10 -> "ANC 10 (최대)"
-        else -> "ANC $c"
+        0 -> "주변 소리 (0)"
+        10 -> "최대 차단 (10)"
+        else -> "노이즈 캔슬링 $c"
     }
 
     /**

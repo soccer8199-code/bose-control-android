@@ -21,7 +21,7 @@ class FlavorUpdateController(private val activity: ComponentActivity) : AppUpdat
 
     private val _state = mutableStateOf(
         UpdateUiState(
-            statusMessage = "Google Play 스토어에서 최신 버전을 확인하세요 (v${BuildConfig.VERSION_NAME})"
+            statusMessage = "Play 스토어에서 최신 버전을 확인해요."
         )
     )
     override val state: State<UpdateUiState> = _state
@@ -71,7 +71,7 @@ class FlavorUpdateController(private val activity: ComponentActivity) : AppUpdat
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             runCatching { activity.startActivity(webIntent) }.onFailure {
-                Toast.makeText(activity, "Play 스토어를 열 수 없습니다.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(activity, "Play 스토어를 열지 못했어요.", Toast.LENGTH_SHORT).show()
             }
         }
     }

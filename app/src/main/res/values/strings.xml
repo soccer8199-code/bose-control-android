@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_full_desc">상황별 프리셋 6종과 노캔(ANC) 캡슐 바를 홈 화면에서 바로 제어</string>
-    <string name="widget_compact_desc">핵심 프리셋 4종과 일체형 노캔(ANC) 캡슐 바를 한 줄로 빠르게 제어</string>
+    <string name="widget_full_desc">홈 화면에서 프리셋과 노이즈 캔슬링을 바로 조절해요</string>
+    <string name="widget_compact_desc">자주 쓰는 프리셋 4개와 노이즈 캔슬링을 한 줄로 조절해요</string>
 </resources>

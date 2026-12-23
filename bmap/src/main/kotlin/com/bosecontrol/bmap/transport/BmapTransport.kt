@@ -6,9 +6,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 enum class LinkPolicy(val labelKo: String, val descriptionKo: String) {
-    AUTO("자동 (권장)", "Classic 오디오 연결 시 RFCOMM 우선, 타 기기 재생 중이거나 실패 시 BLE GATT 폴백"),
-    CLASSIC_ONLY("RFCOMM 전용", "Classic Bluetooth (Ch2 / SDP)만 사용"),
-    LE_ONLY("BLE GATT 전용", "BLE GATT (BMAP over GATT)만 사용 — 오디오 전환 없음");
+    AUTO("자동 (추천)", "상황에 맞게 가장 안정적인 방식으로 연결해요"),
+    CLASSIC_ONLY("기본 연결", "이 폰에서 음악을 들을 때 가장 빨라요"),
+    LE_ONLY("저전력 연결", "다른 기기에서 재생 중일 때 소리 끊김 없이 제어해요");
 
     companion object {
         fun fromName(name: String?): LinkPolicy =
@@ -432,7 +432,7 @@ class BmapClient(
             mode = HeadphoneMode.AWARE,
             fallbackTriggered = true,
             errorCode = errCode,
-            noticeKo = "QC Ultra 2 펌웨어가 [31.10] ActiveSense 직접 쓰기를 거부했습니다(Error ${errCode ?: "?"} $errLabel). Aware 모드로 안전 전환했습니다."
+            noticeKo = "이 기기에서는 자동 조절을 켤 수 없어 주변 소리 모드로 전환했어요."
         )
     }
 
