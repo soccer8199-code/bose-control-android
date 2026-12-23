@@ -106,6 +106,7 @@ object BuiltInTenBandPresets {
     const val ID_FLAT = "eq10_flat"
     const val ID_HARMAN = "eq10_harman"
     const val ID_BUS_RUMBLE = "eq10_bus_rumble"
+    const val ID_SUBWAY = "eq10_subway"
     const val ID_VOCAL = "eq10_vocal"
     const val ID_CINEMA = "eq10_cinema"
     const val ID_PUNCH = "eq10_punch"
@@ -130,8 +131,15 @@ object BuiltInTenBandPresets {
         TenBandEqPreset(
             id = ID_BUS_RUMBLE,
             name = "울림 줄이기",
-            subtitle = "차량·엔진 소리의 웅웅거림 감소",
-            settings = TenBandEqSettings.of(-5.5f, -4.5f, -2.5f, -0.5f, 0.0f, 0.5f, 1.5f, 1.0f, 0.0f, 0.5f),
+            subtitle = "버스·차량 저주파 웅웅거림 강력 완화",
+            settings = TenBandEqSettings.of(-7.0f, -5.5f, -3.5f, -1.0f, 0.5f, 1.0f, 1.5f, 1.0f, 0.5f, 0.5f),
+            isBuiltIn = true
+        ),
+        TenBandEqPreset(
+            id = ID_SUBWAY,
+            name = "지하철",
+            subtitle = "터널 굉음과 날카로운 마찰음 완화",
+            settings = TenBandEqSettings.of(-3.0f, -2.5f, -1.5f, 0.0f, 0.5f, 1.5f, 1.0f, -1.5f, -2.0f, -1.0f),
             isBuiltIn = true
         ),
         TenBandEqPreset(

@@ -146,7 +146,7 @@ class UniversalBoseProfileTest {
         // 1) QC Ultra 2 HP -> [31.10] AudioSettings + 3-band EQ
         val ultraBus = UniversalPresetAdapter.adaptPreset(busPreset, BoseDeviceCatalog.QC_ULTRA2.defaultCapabilities, tenBandEnabled = true)
         assertTrue(ultraBus.ancAction is PresetAncAction.AudioSettings3110)
-        assertEquals(6, (ultraBus.ancAction as PresetAncAction.AudioSettings3110).settings.cncLevel)
+        assertEquals(4, (ultraBus.ancAction as PresetAncAction.AudioSettings3110).settings.cncLevel)
         assertNotNull(ultraBus.threeBandEq)
         assertNotNull(ultraBus.tenBandPresetId)
 

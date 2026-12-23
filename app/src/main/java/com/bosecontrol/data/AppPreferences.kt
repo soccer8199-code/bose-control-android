@@ -62,12 +62,15 @@ class AppPreferences internal constructor(
     }
 
     /**
-     * One-time safe migration for existing users upgrading from <= v0.6.0:
-     * updates untouched built-in preset labels/subtitles to the simplified v0.6.1 Korean copy
-     * while preserving any user-renamed presets, custom values, and user-created presets.
+     * One-time safe migrations for existing users upgrading from <= v0.6.1:
+     * - v0.6.1: updates untouched built-in preset labels/subtitles to simplified Korean copy
+     * - v1.0.0: upgrades untouched Bus preset & 10-band rumble curve, renames untouched Walk preset,
+     *   and inserts the new Subway preset (situation + 10-band EQ) without touching user edits.
      */
     fun migrateBuiltInCopyV061IfNeeded() {
-        if (prefs.getInt(KEY_COPY_MIGRATION_VERSION, 0) >= COPY_MIGRATION_V061) return
+        val currentVersion = prefs.getInt(KEY_COPY_MIGRATION_VERSION, 0)
+        if (currentVersion >= COPY_MIGRATION_V100) return
+
         val legacySituationNames = mapOf(
             BuiltInPresets.ID_BUS to "버스·저주파 완화",
             BuiltInPresets.ID_FOCUS to "완전 집중",
@@ -79,23 +82,78 @@ class AppPreferences internal constructor(
         val rawSit = prefs.getString(KEY_SITUATION_PRESETS, null)
         if (!rawSit.isNullOrBlank()) {
             val defaultsById = BuiltInPresets.defaultSituationPresets.associateBy { it.id }
-            val loaded = PresetStoreCodec.decodeSituationPresets(rawSit)
+            var list = PresetStoreCodec.decodeSituationPresets(rawSit).toMutableList()
             var changed = false
-            val migrated = loaded.map { p ->
-                val fresh = defaultsById[p.id]
-                val legacyName = legacySituationNames[p.id]
-                if (fresh != null && p.isBuiltIn && legacyName != null && p.name == legacyName) {
-                    changed = true
-                    p.copy(
-                        name = fresh.name,
-                        shortName = fresh.shortName,
-                        description = fresh.description
-                    )
-                } else {
-                    p
+
+            if (currentVersion < COPY_MIGRATION_V061) {
+                list = list.map { p ->
+                    val fresh = defaultsById[p.id]
+                    val legacyName = legacySituationNames[p.id]
+                    if (fresh != null && p.isBuiltIn && legacyName != null && p.name == legacyName) {
+                        changed = true
+                        p.copy(
+                            name = fresh.name,
+                            shortName = fresh.shortName,
+                            description = fresh.description
+                        )
+                    } else {
+                        p
+                    }
+                }.toMutableList()
+            }
+
+            if (currentVersion < COPY_MIGRATION_V100) {
+                val legacyBusEq = EqSettings(bass = -2, mid = 0, treble = 1)
+                val freshBus = defaultsById[BuiltInPresets.ID_BUS]
+                val freshWalk = defaultsById[BuiltInPresets.ID_WALK_SUBWAY]
+
+                list = list.map { p ->
+                    when {
+                        // Upgrade untouched built-in Bus tuning (v0.1..v0.6.1 default ANC 6 & EQ -2/0/+1 -> ANC 4 & EQ -4/+1/+1)
+                        p.id == BuiltInPresets.ID_BUS && p.isBuiltIn && freshBus != null &&
+                            p.ancLevel == 6 && p.eq == legacyBusEq && p.windBlock && !p.activeSense && p.spatial == SpatialMode.OFF -> {
+                            changed = true
+                            p.copy(
+                                description = freshBus.description,
+                                ancLevel = freshBus.ancLevel,
+                                eq = freshBus.eq
+                            )
+                        }
+                        // Rename untouched Walk/Subway preset to Walk-only so it does not overlap with new Subway preset
+                        p.id == BuiltInPresets.ID_WALK_SUBWAY && p.isBuiltIn && freshWalk != null &&
+                            (p.name == "산책·이동" || p.name == "도보·지하철 이동") -> {
+                            changed = true
+                            p.copy(
+                                name = freshWalk.name,
+                                shortName = freshWalk.shortName,
+                                description = freshWalk.description
+                            )
+                        }
+                        else -> p
+                    }
+                }.toMutableList()
+
+                // Auto-insert new Subway preset right after Bus if not already present
+                if (list.none { it.id == BuiltInPresets.ID_SUBWAY }) {
+                    val freshSubway = defaultsById[BuiltInPresets.ID_SUBWAY]
+                    if (freshSubway != null) {
+                        val busIdx = list.indexOfFirst { it.id == BuiltInPresets.ID_BUS }
+                        val insertAt = if (busIdx >= 0) busIdx + 1 else 0
+                        list.add(insertAt, freshSubway)
+                        // Move built-in walk preset after aware if it would crowd the 4x2 top-6 widget slots
+                        val walkIdx = list.indexOfFirst { it.id == BuiltInPresets.ID_WALK_SUBWAY && it.isBuiltIn }
+                        val awareIdx = list.indexOfFirst { it.id == BuiltInPresets.ID_AWARE }
+                        if (walkIdx in 0..5 && awareIdx > walkIdx) {
+                            val walkItem = list.removeAt(walkIdx)
+                            val newAwareIdx = list.indexOfFirst { it.id == BuiltInPresets.ID_AWARE }
+                            list.add(newAwareIdx + 1, walkItem)
+                        }
+                        changed = true
+                    }
                 }
             }
-            if (changed) saveSituationPresets(migrated)
+
+            if (changed) saveSituationPresets(list)
         }
 
         val legacyEqNames = mapOf(
@@ -108,7 +166,7 @@ class AppPreferences internal constructor(
             "eq_bus_rumble" to "버스 저주파 컷"
         )
         val rawEq = prefs.getString(KEY_EQ_PRESETS, null)
-        if (!rawEq.isNullOrBlank()) {
+        if (!rawEq.isNullOrBlank() && currentVersion < COPY_MIGRATION_V061) {
             val defaultsById = BuiltInPresets.defaultEqPresets.associateBy { it.id }
             val loaded = PresetStoreCodec.decodeEqPresets(rawEq)
             var changed = false
@@ -138,22 +196,51 @@ class AppPreferences internal constructor(
         val rawTen = prefs.getString(KEY_TEN_BAND_PRESETS, null)
         if (!rawTen.isNullOrBlank()) {
             val defaultsById = BuiltInTenBandPresets.defaults.associateBy { it.id }
-            val loaded = TenBandPresetCodec.decodePresets(rawTen)
+            var list = TenBandPresetCodec.decodePresets(rawTen).toMutableList()
             var changed = false
-            val migrated = loaded.map { p ->
-                val fresh = defaultsById[p.id]
-                val legacyName = legacyTenBandNames[p.id]
-                if (fresh != null && p.isBuiltIn && legacyName != null && p.name == legacyName) {
-                    changed = true
-                    p.copy(name = fresh.name, subtitle = fresh.subtitle)
-                } else {
-                    p
+
+            if (currentVersion < COPY_MIGRATION_V061) {
+                list = list.map { p ->
+                    val fresh = defaultsById[p.id]
+                    val legacyName = legacyTenBandNames[p.id]
+                    if (fresh != null && p.isBuiltIn && legacyName != null && p.name == legacyName) {
+                        changed = true
+                        p.copy(name = fresh.name, subtitle = fresh.subtitle)
+                    } else {
+                        p
+                    }
+                }.toMutableList()
+            }
+
+            if (currentVersion < COPY_MIGRATION_V100) {
+                val legacyBus10 = TenBandEqSettings.of(-5.5f, -4.5f, -2.5f, -0.5f, 0.0f, 0.5f, 1.5f, 1.0f, 0.0f, 0.5f)
+                val freshBus10 = defaultsById[BuiltInTenBandPresets.ID_BUS_RUMBLE]
+                list = list.map { p ->
+                    if (p.id == BuiltInTenBandPresets.ID_BUS_RUMBLE && p.isBuiltIn && freshBus10 != null &&
+                        p.settings.normalized() == legacyBus10
+                    ) {
+                        changed = true
+                        p.copy(subtitle = freshBus10.subtitle, settings = freshBus10.settings)
+                    } else {
+                        p
+                    }
+                }.toMutableList()
+
+                if (list.none { it.id == BuiltInTenBandPresets.ID_SUBWAY }) {
+                    val freshSubway10 = defaultsById[BuiltInTenBandPresets.ID_SUBWAY]
+                    if (freshSubway10 != null) {
+                        val busIdx = list.indexOfFirst { it.id == BuiltInTenBandPresets.ID_BUS_RUMBLE }
+                        val insertAt = if (busIdx >= 0) busIdx + 1 else list.size
+                        list.add(insertAt, freshSubway10)
+                        changed = true
+                    }
                 }
             }
-            if (changed) saveTenBandPresets(migrated)
+
+            if (changed) saveTenBandPresets(list)
         }
 
-        prefs.edit().putInt(KEY_COPY_MIGRATION_VERSION, COPY_MIGRATION_V061).apply()
+        prefs.edit().putInt(KEY_COPY_MIGRATION_VERSION, COPY_MIGRATION_V100).apply()
     }
 
     fun loadSituationPresets(): List<SituationPreset> =
@@ -409,5 +496,6 @@ class AppPreferences internal constructor(
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_COPY_MIGRATION_VERSION = "copy_migration_version"
         private const val COPY_MIGRATION_V061 = 1
+        private const val COPY_MIGRATION_V100 = 2
     }
 }

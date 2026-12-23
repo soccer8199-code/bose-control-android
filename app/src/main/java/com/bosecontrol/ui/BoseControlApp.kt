@@ -1578,6 +1578,7 @@ private fun SituationSquircleTile(
 
 private fun presetIcon(key: String): ImageVector = when (key) {
     "bus" -> Icons.Rounded.DirectionsBus
+    "subway" -> Icons.Rounded.Subway
     "focus" -> Icons.Rounded.SelfImprovement
     "cinema" -> Icons.Rounded.Movie
     "walk" -> Icons.AutoMirrored.Rounded.DirectionsWalk

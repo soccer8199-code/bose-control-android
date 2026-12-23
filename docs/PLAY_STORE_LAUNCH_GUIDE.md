@@ -1,6 +1,6 @@
-# QCTap — Google Play 스토어 정식 출시 실전 가이드 (`v0.6.0`)
+# QCTap — Google Play 스토어 정식 출시 실전 가이드 (`v1.0.0`, API 36)
 
-최종 확정된 Google Play 출시 브랜드 **`QCTap` (`com.qctap.app`)** `.aab` 번들을 Play Console에 바로 등록·심사 통과하고 **AdMob + `QCTap Pro` 1회성 영구 인앱결제(`qctap_pro_lifetime`)** 하이브리드 수익화를 시작하기 위한 최종 복붙용 런칭 패키지입니다.
+최종 확정된 Google Play 출시 브랜드 **`QCTap` (`com.qctap.app`)** `v1.0.0` (`versionCode = 14`, `targetSdk = 36` Android 16 대응, 16KB 페이지 크기 호환) `.aab` 번들을 Play Console에 바로 등록·심사 통과하고 **AdMob + `QCTap Pro` 1회성 영구 인앱결제(`qctap_pro_lifetime`)** 하이브리드 수익화를 시작하기 위한 최종 복붙용 런칭 패키지입니다.
 
 - **확정 패키지명:** `com.qctap.app` *(상표권 보호를 위해 `bose` 미포함)*
 - **확정 런처 앱명:** `QCTap`
@@ -13,14 +13,19 @@
 - **AdMob `app-ads.txt` URL:** `https://soccer8199-code.github.io/bose-control-android/app-ads.txt`
 
 ### 준비된 스토어 제출 폴더 & 필수 그래픽 에셋
-- **로컬 일괄 제출 폴더:** `release-dist\store-submission\`
-  - Google Play 업로드용 AAB: `QCTap-v0.6.0-play-release.aab` *(실 AdMob 운영 ID + Play Billing v7 `qctap_pro_lifetime` 내장)*
-  - 삼성 갤럭시 스토어 / Play 정책 검증용 서명 APK: `QCTap-v0.6.0-play-signed.apk` *(실 AdMob 운영 ID + Play Billing v7 내장)*
+- **로컬 일괄 제출 폴더:** `release-dist\store-submission\` (`v1.0.0` 최종 파일만 정리)
+  - Google Play 업로드용 AAB: `QCTap-v1.0.0-play-release.aab` *(Android 16 `targetSdk=36` + 실 AdMob 운영 ID + Play Billing v7 `qctap_pro_lifetime` 내장, `libandroidx.graphics.path.so` 4개 ABI 전량 ELF `0x4000` 16KB 페이지 정렬 검증 완료)*
+  - 삼성 갤럭시 스토어 / Play 정책 검증용 서명 APK: `QCTap-v1.0.0-play-signed.apk` *(`targetSdk=36`, 실 AdMob 운영 ID + Play Billing v7 내장)*
   - 고해상도 앱 아이콘 (`512×512` PNG, 안 D `QC Bold Mark`): `qctap-icon-512.png` (`docs/store-assets/qctap-icon-512.png`)
   - Google Play 그래픽 이미지 (`1024×500` PNG, 배너 2 `One UI 클린 블루`): `qctap-feature-1024x500.png` (`docs/store-assets/qctap-feature-1024x500.png`)
+  - 스토어 휴대전화 스크린샷 4장 (`1080×1920` 9:16 RGB PNG): `screenshots/` (`docs/store-assets/screenshots/`)
+    - `01-home-light.png` (One UI 라이트 모드 홈 · 버스/지하철 프리셋 · ANC 슬라이더)
+    - `02-eq-10band.png` (정밀 10밴드 EQ & 지하철/버스 저주파 커브)
+    - `03-home-dark.png` (One UI 다크 모드 홈 & 3-way 테마)
+    - `04-home-widget.png` (4×2 올인원 & 4×1 컴팩트 홈 화면 위젯)
 
 ### 1분 Play Console `QCTap Pro` 인앱 상품 생성 가이드 (1회성 영구 결제)
-> `v0.6.0` 앱은 Google Play Billing Library v7(`com.android.billingclient:billing-ktx:7.1.1`)로 상품 ID **`qctap_pro_lifetime`**을 자동 조회·결제·승인(`acknowledgePurchase`)·구매 복원합니다. (스토어 등록 전에는 `"₩5,900 (스토어 연결 대기)"` 안내가 안전하게 표시됩니다.)
+> `v1.0.0` 앱은 Google Play Billing Library v7(`com.android.billingclient:billing-ktx:7.1.1`)로 상품 ID **`qctap_pro_lifetime`**을 자동 조회·결제·승인(`acknowledgePurchase`)·구매 복원합니다. (스토어 등록 전에는 `"₩5,900 (스토어 연결 대기)"` 안내가 안전하게 표시됩니다.)
 
 1. **Google Play Console** → `QCTap` 앱 선택 → 좌측 메뉴 **수익 창출(Monetize) > 상품(Products) > 인앱 상품(In-app products)** 이동
    *(최초 1회 `.aab`를 내부 테스트 또는 비공개 테스트 트랙에 업로드하면 인앱 상품 메뉴가 활성화됩니다.)*
@@ -70,16 +75,16 @@
 - 몰입 오디오(끔/정적/동적), 바람 차단, ActiveSense 원탭 제어
 
 2. 상황별 1탭 프리셋 & 커스텀 CRUD
-- 버스·저주파 완화, 완전 집중, 영화·영상 몰입, 도보·지하철, 카페 대화, 외부 투명 등 6종 기본 탑재
+- 버스·차량(저주파 울림·귀 압박 완화), 지하철(터널 소음·돌풍 완화), 집중, 영화, 카페, 주변 소리, 산책·도보 등 7종 기본 탑재
 - 현재 설정 덮어쓰기, 나만의 프리셋 추가·편집·삭제 지원
 
 3. 하이브리드 사운드 EQ (내장 3밴드 + Android 정밀 10밴드)
 - 헤드폰 내장 3밴드 EQ (폰·태블릿·PC 모든 연결 기기에서 유지) + 최적 프리셋 7종
-- 무루팅 Android 정밀 10밴드 EQ (31Hz~16kHz, 0.5dB 스텝, 클리핑 방지 오토 프리앰프, 0dB 리미터, 라이브 베지어 커브) + 기본 8종 & 커스텀 프리셋 무제한 생성
+- 무루팅 Android 정밀 10밴드 EQ (31Hz~16kHz, 0.5dB 스텝, 클리핑 방지 오토 프리앰프, 0dB 리미터, 라이브 베지어 커브) + 기본 9종(버스 저주파 완화·지하철 포함) & 커스텀 프리셋 무제한 생성
 
-4. 홈 화면 위젯 2종 & 퀵세팅 타일
-- 4×2 올인원 위젯 & 4×1 컴팩트 위젯: 앱을 열지 않고 바탕화면에서 1탭 프리셋·ANC 조절
-- 상단 퀵패널 타일로 즐겨찾기 프리셋 순환 전환
+4. 홈 화면 위젯 2종, 퀵세팅 타일 & 3-way 테마
+- 4×2 올인원 위젯 & 4×1 컴팩트 위젯: 앱을 열지 않고 바탕화면에서 버스·지하철·집중·주변 1탭 프리셋·ANC 조절
+- 시스템 / 라이트 / 다크 3-way 테마 직접 전환 및 상단 퀵패널 타일 지원
 
 5. 광범위한 Bose BMAP 호환 모델
 - QC Ultra Headphones (Gen 1 / Gen 2)
@@ -100,11 +105,11 @@ Control your compatible Bose headphones and earbuds over local Bluetooth in one 
 
 KEY FEATURES
 • Tactile ANC Control: Smooth 0–10 capsule ANC slider, discrete 4-mode ANR for legacy models (High/Low/Wind/Off), Immersive Audio, and Wind Block toggles.
-• 1-Tap Situation Presets: 6 curated presets (Bus Rumble Relief, Deep Focus, Cinema, Commute, Cafe Chat, Aware) with full custom preset creation, editing, and overwrite.
+• 1-Tap Situation Presets: 7 curated presets (Bus & Vehicle, Subway, Focus, Cinema, Cafe, Ambient, Walk) with full custom preset creation, editing, and overwrite.
 • Hybrid Sound EQ:
   - On-device 3-Band EQ (persists across your phone, tablet, and PC)
-  - Precision 10-Band Android EQ (31Hz–16kHz, 0.5 dB steps, automatic anti-clipping preamp, 0 dB limiter, live Bézier curve, 8 built-in profiles + unlimited custom presets)
-• Home Screen Widgets & Quick Tile: 4×2 All-in-One and 4×1 Compact Material You widgets plus Quick Settings tile — zero ads in widgets.
+  - Precision 10-Band Android EQ (31Hz–16kHz, 0.5 dB steps, automatic anti-clipping preamp, 0 dB limiter, live Bézier curve, 9 built-in profiles including Bus Rumble Relief & Subway + unlimited custom presets)
+• Home Screen Widgets, Quick Tile & 3-Way Theme: 4×2 All-in-One and 4×1 Compact Material You widgets, System/Light/Dark theme switcher, and Quick Settings tile — zero ads in widgets.
 • Broad Model Support: QC Ultra Headphones (Gen 1/2), QC Ultra Earbuds (Gen 1/2), QC Earbuds II, Ultra Open Earbuds, QuietComfort Headphones (2023/SC), QC45, NC 700, QC35 / QC35 II, and more.
 • Fair & Respectful Ads: No forced interstitial popups. Only a subtle bottom banner, with a voluntary 1-tap option to hide ads for 24 hours.
 ```
@@ -137,13 +142,13 @@ Google Play 신규 개인 계정 14일 비공개 테스트(12명)를 기다리�
 1. **Samsung Galaxy Store Seller Portal 접속 & 무료 개인 판매자 가입** (`https://seller.samsungapps.com`, 삼성 계정 로그인 → 등록비 무료)
 2. **새 앱 추가 (`Add New Application`) → Android 선택 → 기본 언어(한국어 / English) 설정**
 3. **바이너리 업로드 (`Binary` 탭):**
-   - `release-dist\store-submission\QCTap-v0.6.0-play-signed.apk` 업로드 (`com.qctap.app`, `versionCode=12`, 실 AdMob ID + Play Billing v7 내장, `v1+v2+v3` 서명·`zipalign` 검증 완료, `REQUEST_INSTALL_PACKAGES` 0건)
-   - 지원 기기: 자동(Android 7.0+ / API 24+, Z 폴드·갤럭시 탭 포함)
+   - `release-dist\store-submission\QCTap-v1.0.0-play-signed.apk` 업로드 (`com.qctap.app`, `versionCode=14`, `targetSdk=36`, 실 AdMob ID + Play Billing v7 내장, `v1+v2+v3` 서명·`zipalign` 검증 완료, `REQUEST_INSTALL_PACKAGES` 0건)
+   - 지원 기기: 자동(Android 7.0+ / API 24~36, Z 폴드·갤럭시 탭 포함)
 4. **앱 정보 & 그래픽 입력 (`App Information` 탭):**
    - 앱 제목: `QCTap - 보스(Bose) 원탭 컨트롤러` / `QCTap: Fast Control for Bose` (반려 시 제목 B 사용)
    - 설명: 위 1.3절 한국어/영문 상세 설명 복붙
-   - 앱 아이콘: `release-dist\store-submission\store-assets\qctap-icon-512.png` (`512×512`)
-   - 스크린샷: 실기 폰/폴드/탭 스크린샷 4장 이상 첨부
+   - 앱 아이콘: `release-dist\store-submission\qctap-icon-512.png` (`512×512`)
+   - 스크린샷: `release-dist\store-submission\screenshots\01-home-light.png` ~ `04-home-widget.png` (4장 기본 제공, 실기 캡처 교체 가능)
    - 개인정보처리방침 URL: `https://soccer8199-code.github.io/bose-control-android/privacy-policy.html`
    - 웹사이트 URL: `https://soccer8199-code.github.io/bose-control-android/`
    - 광고 포함 여부: **예** (AdMob 배너 + 선택형 보상형)
@@ -154,15 +159,15 @@ Google Play 신규 개인 계정 14일 비공개 테스트(12명)를 기다리�
 ## 3. 신규 개인 개발자 계정 14일 비공개 테스트(12명) 통과 체크리스트
 
 1. [ ] **Play Console 앱 만들기** → 패키지명 `com.qctap.app` 확인
-2. [ ] **앱 서명(Play App Signing)** 활성화 후 첫 업로드를 `QCTap-v0.6.0-play-release.aab` (전용 업로드 키 `qctap-play-upload.jks` 서명, 실 AdMob ID + Play Billing v7 `qctap_pro_lifetime` 내장)로 진행
+2. [ ] **앱 서명(Play App Signing)** 활성화 후 첫 업로드를 `QCTap-v1.0.0-play-release.aab` (전용 업로드 키 `qctap-play-upload.jks` 서명, `targetSdk=36`, 실 AdMob ID + Play Billing v7 `qctap_pro_lifetime` 내장)로 진행
 3. [ ] **인앱 상품 `qctap_pro_lifetime` (`₩5,900` / `$4.99`) 생성 및 활성화** (위 1분 가이드 참고)
-3. [ ] **스토어 등록정보 + 그래픽 에셋 준비:**
-   - 앱 아이콘 `512×512 PNG`, 그래픽 이미지 `1024×500 PNG`
-   - 휴대전화 스크린샷 최소 2장 + 태블릿(7"/10") 스크린샷 2장 (폴드 펼침/탭 S9 울트라 2패널 UI 강조)
-4. [ ] **비공개 테스트 트랙(Closed Testing)** 생성 → 테스터 이메일 12명 이상(권장 15~20명, 중도 이탈 대비) 등록
-5. [ ] **14일 연속 옵트인 유지:** 12명 이상이 옵트인 링크 수락 후 앱 설치, 14일 동안 유지하며 최소 1회 버전 업데이트(`versionCode` +1) 배포 권장
-6. [ ] **프로덕션 액세스 신청 설문 작성:** 테스터 피드백 반영 내역(멀티모델 프로브 안정화, 위젯 레이아웃 개선 등) 구체적 기술
-7. [ ] **스토어 정식 출시 후 AdMob에서 앱-스토어 연결 & `app-ads.txt` 크롤링 검증 확인!**
+4. [ ] **스토어 등록정보 + 그래픽 에셋 업로드:**
+   - 앱 아이콘 `512×512 PNG` (`qctap-icon-512.png`), 그래픽 이미지 `1024×500 PNG` (`qctap-feature-1024x500.png`)
+   - 휴대전화 스크린샷 4장 (`screenshots/01-home-light.png` ~ `04-home-widget.png`, `1080×1920` 9:16) 바로 업로드 가능 (선택: 태블릿 7"/10" 실기 캡처 추가)
+5. [ ] **비공개 테스트 트랙(Closed Testing)** 생성 → 테스터 이메일 12명 이상(권장 15~20명, 중도 이탈 대비) 등록
+6. [ ] **14일 연속 옵트인 유지:** 12명 이상이 옵트인 링크 수락 후 앱 설치, 14일 동안 유지하며 최소 1회 버전 업데이트(`versionCode` +1) 배포 권장
+7. [ ] **프로덕션 액세스 신청 설문 작성:** 테스터 피드백 반영 내역(멀티모델 프로브 안정화, 버스·지하철 프리셋 고도화, 위젯 레이아웃 개선 등) 구체적 기술
+8. [ ] **스토어 정식 출시 후 AdMob에서 앱-스토어 연결 & `app-ads.txt` 크롤링 검증 확인!**
 
 ---
 

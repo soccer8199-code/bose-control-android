@@ -1,13 +1,16 @@
-﻿# BoseControl / QCTap Android (`v0.6.1`)
+﻿# BoseControl / QCTap Android (`v1.0.0`)
 
 **Bose 헤드폰·이어버드 전 모델(QC Ultra 2 HP `0x4082`, QC Ultra 1/2 Earbuds, Ultra Open, QC Headphones 2023/SC, QC45, NC 700, QC35/35 II 등)**을 공식 보스 앱·계정·클라우드 없이 로컬 블루투스(BMAP)로 직접 제어하는 안드로이드 컨트롤러 앱입니다.
 
-## v0.6.1 주요 개선
-- **3단 화면 테마 전환 (`시스템` / `라이트` / `다크`):** 설정 탭 최상단 3분할 세그먼트 필에서 Activity 재생성 없이 0ms 즉시 전환 및 상태바·내비게이션바 아이콘 명암 즉각 동기화
-- **라이트/다크 3단 시각 계층 대비 전면 개선:** 캔버스(`#EEF1F6`/`#0A0C10`) → 그룹 카드(`#FFFFFF`/`#161922` + `1dp` 테두리·라이트 그림자) → 내부 컨트롤(`#E6ECF5`/`#222735`) 3단 명도 분리, Dynamic Color 액센트 격리 + 명도 가드, 홈 위젯 라이트 대비 보강
-- **UX 라이팅 전면 개선:** 하단 탭 `홈 · 사운드 · 설정` 통일, 일반 화면에서 개발자 프로토콜·DSP 용어 전면 제거 및 친숙한 일상어 전환(복사되는 연결 로그 내부의 마스킹된 BMAP HEX 진단은 100% 보존)
+## v1.0.0 정식 출시 주요 변경
+- **Android 16 (`compileSdk = 36`, `targetSdk = 36`) 완전 대응:** 2026년 Google Play 필수 요건 및 16KB 페이지 크기(네이티브 `.so` 0건)·Edge-to-Edge·`connectedDevice` FGS 준수
+- **버스 저주파 재최적화 & 신규 `지하철` 프리셋 (상황별 7종 + 10밴드 EQ 9종):**
+  - `버스·차량`: ANC 4단계 · 바람 차단 ON · 3밴드 EQ `-4 / +1 / +1` · 10밴드 `울림 줄이기` (`-7.0, -5.5, -3.5, -1.0, +0.5, +1.0, +1.5, +1.0, +0.5, +0.5`)
+  - 신규 `지하철`: ANC 9단계 · 바람 차단 ON · 3밴드 EQ `-1 / +1 / -1` · 10밴드 `지하철` (`-3.0, -2.5, -1.5, 0.0, +0.5, +1.5, +1.0, -1.5, -2.0, -1.0`), 4×2 / 4×1 홈 위젯 상단에 `버스`와 나란히 즉시 배치
+- **3단 화면 테마 (`시스템` / `라이트` / `다크`) & 3단 시각 계층 대비 + 자연어 UX 카피 완성**
+- **Google Play 스토어 제출 에셋 완비:** 1080×1920 스토어 스크린샷 4장 (`docs/store-assets/screenshots/`), 512×512 아이콘, 1024×500 대표 배너, `QCTap-v1.0.0-play-release.aab`
 
-## 듀얼 Flavor 아키텍처 (`v0.6.1`)
+## 듀얼 Flavor 아키텍처 (`v1.0.0`)
 
 - **`github` flavor (`BoseControl`, `com.bosecontrol`):** 오너 개인 사이드로드용. **항상 `isPro = true` (100% 무료·무광고·잠금 없음)**, 광고/결제 SDK 0%, GitHub Releases 1탭 SHA-256 업데이터(`REQUEST_INSTALL_PACKAGES`), Classic BT RFCOMM Ch.2/8 리플렉션 + UUID SDP + BLE GATT 지원.
 - **`play` flavor (`QCTap`, `com.qctap.app`):** Google Play 스토어 정식 출시용. `REQUEST_INSTALL_PACKAGES`·비공개 리플렉션 API 완전 제거(공개 Android SDK API 전용), **Freemium + 1회성 영구 `QCTap Pro` 인앱결제(Google Play Billing Library v7, `qctap_pro_lifetime`) + 24시간 보상형 Pro 체험** + Google AdMob(하단 적응형 배너) & UMP 동의 폼 탑재, 서명된 `.aab` 번들 빌드 및 `docs/` 스토어 등록 패키지 포함.

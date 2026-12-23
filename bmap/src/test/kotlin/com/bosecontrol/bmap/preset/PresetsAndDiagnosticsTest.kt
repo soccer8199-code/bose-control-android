@@ -16,52 +16,70 @@ class PresetsAndDiagnosticsTest {
     @Test
     fun builtInSituationPresetsMatchExactSpecification() {
         val list = BuiltInPresets.defaultSituationPresets
-        assertEquals(6, list.size)
+        assertEquals(7, list.size)
 
-        // 1. 버스·저주파 완화: ANC 6, Wind ON, ActiveSense OFF, Off, EQ -2/0/+1
+        // 1. 버스·차량: ANC 4, Wind ON, ActiveSense OFF, Off, EQ -4/+1/+1
         val bus = list[0]
-        assertEquals(6, bus.ancLevel)
+        assertEquals(BuiltInPresets.ID_BUS, bus.id)
+        assertEquals(4, bus.ancLevel)
         assertTrue(bus.windBlock)
         assertFalse(bus.activeSense)
         assertEquals(SpatialMode.OFF, bus.spatial)
-        assertEquals(EqSettings(-2, 0, 1), bus.eq)
+        assertEquals(EqSettings(-4, 1, 1), bus.eq)
+        assertEquals(BuiltInTenBandPresets.ID_BUS_RUMBLE, bus.tenBandPresetId)
 
-        // 2. 완전 집중: ANC 10, Wind OFF, ActiveSense OFF, Off, EQ 0/0/0
-        val focus = list[1]
+        // 2. 지하철: ANC 9, Wind ON, ActiveSense OFF, Off, EQ -1/+1/-1
+        val subway = list[1]
+        assertEquals(BuiltInPresets.ID_SUBWAY, subway.id)
+        assertEquals("지하철", subway.name)
+        assertEquals("지하철", subway.shortName)
+        assertEquals("subway", subway.iconKey)
+        assertEquals(9, subway.ancLevel)
+        assertTrue(subway.windBlock)
+        assertFalse(subway.activeSense)
+        assertEquals(SpatialMode.OFF, subway.spatial)
+        assertEquals(EqSettings(-1, 1, -1), subway.eq)
+        assertEquals(BuiltInTenBandPresets.ID_SUBWAY, subway.tenBandPresetId)
+
+        // 3. 집중: ANC 10, Wind OFF, ActiveSense OFF, Off, EQ 0/0/0
+        val focus = list[2]
         assertEquals(10, focus.ancLevel)
         assertFalse(focus.windBlock)
         assertFalse(focus.activeSense)
         assertEquals(SpatialMode.OFF, focus.spatial)
         assertEquals(EqSettings(0, 0, 0), focus.eq)
 
-        // 3. 영화·영상 몰입: ANC 9, Wind OFF, ActiveSense OFF, Still, EQ +1/0/+1
-        val cinema = list[2]
+        // 4. 영화: ANC 9, Wind OFF, ActiveSense OFF, Still, EQ +1/0/+1
+        val cinema = list[3]
         assertEquals(9, cinema.ancLevel)
         assertFalse(cinema.windBlock)
         assertEquals(SpatialMode.STILL, cinema.spatial)
         assertEquals(EqSettings(1, 0, 1), cinema.eq)
 
-        // 4. 도보·지하철 이동: ANC 9, Wind ON, ActiveSense OFF, Motion, EQ +1/0/0
-        val walk = list[3]
-        assertEquals(9, walk.ancLevel)
-        assertTrue(walk.windBlock)
-        assertEquals(SpatialMode.MOTION, walk.spatial)
-        assertEquals(EqSettings(1, 0, 0), walk.eq)
-
-        // 5. 카페·사무실 대화: ANC 4, Wind OFF, ActiveSense OFF, Off, EQ 0/+1/0
+        // 5. 카페: ANC 4, Wind OFF, ActiveSense OFF, Off, EQ 0/+1/0
         val cafe = list[4]
         assertEquals(4, cafe.ancLevel)
         assertFalse(cafe.windBlock)
         assertEquals(SpatialMode.OFF, cafe.spatial)
         assertEquals(EqSettings(0, 1, 0), cafe.eq)
 
-        // 6. 외부 투명 (Aware): ANC 0, Wind OFF, ActiveSense ON, Off, EQ 0/0/0
+        // 6. 주변 소리: ANC 0, Wind OFF, ActiveSense ON, Off, EQ 0/0/0
         val aware = list[5]
         assertEquals(0, aware.ancLevel)
         assertEquals(HeadphoneMode.AWARE, aware.modeHint)
         assertTrue(aware.activeSense)
         assertEquals(SpatialMode.OFF, aware.spatial)
         assertEquals(EqSettings(0, 0, 0), aware.eq)
+
+        // 7. 산책·도보: ANC 9, Wind ON, ActiveSense OFF, Motion, EQ +1/0/0
+        val walk = list[6]
+        assertEquals(BuiltInPresets.ID_WALK_SUBWAY, walk.id)
+        assertEquals("산책·도보", walk.name)
+        assertEquals("도보", walk.shortName)
+        assertEquals(9, walk.ancLevel)
+        assertTrue(walk.windBlock)
+        assertEquals(SpatialMode.MOTION, walk.spatial)
+        assertEquals(EqSettings(1, 0, 0), walk.eq)
     }
 
     @Test
@@ -97,7 +115,7 @@ class PresetsAndDiagnosticsTest {
         )
 
         val added = PresetStoreCodec.upsertSituationPreset(initial, custom)
-        assertEquals(7, added.size)
+        assertEquals(8, added.size)
 
         val overwritten = PresetStoreCodec.overwriteSituationPresetWithCurrent(
             current = added,
@@ -114,7 +132,7 @@ class PresetsAndDiagnosticsTest {
         assertEquals(overwritten, decoded)
 
         val deleted = PresetStoreCodec.deleteSituationPreset(decoded, "custom_flight")
-        assertEquals(6, deleted.size)
+        assertEquals(7, deleted.size)
 
         // EQ CRUD round-trip
         val eqAdded = PresetStoreCodec.upsertEqPreset(

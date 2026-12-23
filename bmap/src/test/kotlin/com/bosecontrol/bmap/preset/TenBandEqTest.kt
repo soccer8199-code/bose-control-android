@@ -40,17 +40,19 @@ class TenBandEqTest {
     }
 
     @Test
-    fun builtInEightTenBandPresetsMatchExactSpecification() {
+    fun builtInNineTenBandPresetsMatchExactSpecification() {
         val list = BuiltInTenBandPresets.defaults
-        assertEquals(8, list.size)
+        assertEquals(9, list.size)
         assertEquals(listOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f), list[0].settings.gainsDb)
         assertEquals(listOf(-4.0f, -3.5f, -2.0f, -0.5f, 0.0f, 1.5f, 3.0f, 2.5f, -1.0f, -2.5f), list[1].settings.gainsDb)
-        assertEquals(listOf(-5.5f, -4.5f, -2.5f, -0.5f, 0.0f, 0.5f, 1.5f, 1.0f, 0.0f, 0.5f), list[2].settings.gainsDb)
-        assertEquals(listOf(-3.0f, -2.0f, -1.0f, 0.0f, 1.0f, 2.5f, 3.5f, 2.0f, -0.5f, -1.0f), list[3].settings.gainsDb)
-        assertEquals(listOf(2.5f, 2.0f, 0.5f, -0.5f, 0.5f, 2.0f, 2.5f, 1.5f, 0.5f, 0.0f), list[4].settings.gainsDb)
-        assertEquals(listOf(3.5f, 3.0f, 1.5f, -0.5f, -1.0f, 0.5f, 1.5f, 2.0f, 1.5f, 1.0f), list[5].settings.gainsDb)
-        assertEquals(listOf(-1.5f, -1.0f, -0.5f, 0.0f, 0.5f, 1.0f, 1.5f, 2.0f, 1.5f, 2.0f), list[6].settings.gainsDb)
-        assertEquals(listOf(3.0f, 2.0f, 0.5f, -0.5f, 0.0f, 0.5f, 1.0f, 1.5f, 2.0f, 1.5f), list[7].settings.gainsDb)
+        assertEquals(listOf(-7.0f, -5.5f, -3.5f, -1.0f, 0.5f, 1.0f, 1.5f, 1.0f, 0.5f, 0.5f), list[2].settings.gainsDb)
+        assertEquals(BuiltInTenBandPresets.ID_SUBWAY, list[3].id)
+        assertEquals(listOf(-3.0f, -2.5f, -1.5f, 0.0f, 0.5f, 1.5f, 1.0f, -1.5f, -2.0f, -1.0f), list[3].settings.gainsDb)
+        assertEquals(listOf(-3.0f, -2.0f, -1.0f, 0.0f, 1.0f, 2.5f, 3.5f, 2.0f, -0.5f, -1.0f), list[4].settings.gainsDb)
+        assertEquals(listOf(2.5f, 2.0f, 0.5f, -0.5f, 0.5f, 2.0f, 2.5f, 1.5f, 0.5f, 0.0f), list[5].settings.gainsDb)
+        assertEquals(listOf(3.5f, 3.0f, 1.5f, -0.5f, -1.0f, 0.5f, 1.5f, 2.0f, 1.5f, 1.0f), list[6].settings.gainsDb)
+        assertEquals(listOf(-1.5f, -1.0f, -0.5f, 0.0f, 0.5f, 1.0f, 1.5f, 2.0f, 1.5f, 2.0f), list[7].settings.gainsDb)
+        assertEquals(listOf(3.0f, 2.0f, 0.5f, -0.5f, 0.0f, 0.5f, 1.0f, 1.5f, 2.0f, 1.5f), list[8].settings.gainsDb)
     }
 
     @Test
@@ -65,7 +67,7 @@ class TenBandEqTest {
         )
 
         val added = TenBandPresetCodec.upsertPreset(base, custom)
-        assertEquals(9, added.size)
+        assertEquals(10, added.size)
 
         val overwritten = TenBandPresetCodec.overwriteWithCurrent(
             current = added,
@@ -78,7 +80,7 @@ class TenBandEqTest {
         assertEquals(overwritten, decoded)
 
         val deleted = TenBandPresetCodec.deletePreset(decoded, "eq10_custom_jazz")
-        assertEquals(8, deleted.size)
+        assertEquals(9, deleted.size)
     }
 
     @Test
@@ -109,14 +111,15 @@ class TenBandEqTest {
         assertEquals(1, legacyDecoded.size)
         assertNull(legacyDecoded[0].tenBandPresetId)
 
-        // Built-in defaults have all 6 recommended 10-band links and survive JSON round-trip
+        // Built-in defaults have all 7 recommended 10-band links and survive JSON round-trip
         val defaults = BuiltInPresets.defaultSituationPresets
         assertEquals(BuiltInTenBandPresets.ID_BUS_RUMBLE, defaults[0].tenBandPresetId)
-        assertEquals(BuiltInTenBandPresets.ID_HARMAN, defaults[1].tenBandPresetId)
-        assertEquals(BuiltInTenBandPresets.ID_CINEMA, defaults[2].tenBandPresetId)
-        assertEquals(BuiltInTenBandPresets.ID_PUNCH, defaults[3].tenBandPresetId)
+        assertEquals(BuiltInTenBandPresets.ID_SUBWAY, defaults[1].tenBandPresetId)
+        assertEquals(BuiltInTenBandPresets.ID_HARMAN, defaults[2].tenBandPresetId)
+        assertEquals(BuiltInTenBandPresets.ID_CINEMA, defaults[3].tenBandPresetId)
         assertEquals(BuiltInTenBandPresets.ID_VOCAL, defaults[4].tenBandPresetId)
         assertEquals(BuiltInTenBandPresets.ID_FLAT, defaults[5].tenBandPresetId)
+        assertEquals(BuiltInTenBandPresets.ID_PUNCH, defaults[6].tenBandPresetId)
 
         val roundTrip = PresetStoreCodec.decodeSituationPresets(PresetStoreCodec.encodeSituationPresets(defaults))
         assertEquals(defaults, roundTrip)

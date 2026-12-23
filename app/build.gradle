@@ -55,15 +55,15 @@ def playSigning = loadSigningProperties([
 
 android {
     namespace 'com.bosecontrol'
-    compileSdk 35
-    buildToolsVersion '34.0.0'
+    compileSdk 36
+    buildToolsVersion '35.0.0'
 
     defaultConfig {
         applicationId 'com.bosecontrol'
         minSdk 24
-        targetSdk 34
-        versionCode 13
-        versionName '0.6.1'
+        targetSdk 36
+        versionCode 14
+        versionName '1.0.0'
 
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         vectorDrawables {

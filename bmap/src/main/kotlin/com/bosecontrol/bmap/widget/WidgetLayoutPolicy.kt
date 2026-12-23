@@ -91,9 +91,10 @@ object WidgetLayoutPolicy {
         if (trimmed.isNotEmpty() && trimmed.length <= 4) return trimmed
         return when (presetId) {
             BuiltInPresets.ID_BUS -> "버스"
+            BuiltInPresets.ID_SUBWAY -> "지하철"
             BuiltInPresets.ID_FOCUS -> "집중"
             BuiltInPresets.ID_CINEMA -> "영화"
-            BuiltInPresets.ID_WALK_SUBWAY -> "이동"
+            BuiltInPresets.ID_WALK_SUBWAY -> "도보"
             BuiltInPresets.ID_CAFE -> "카페"
             BuiltInPresets.ID_AWARE -> "주변"
             else -> trimmed.take(4).ifEmpty { "프리셋" }

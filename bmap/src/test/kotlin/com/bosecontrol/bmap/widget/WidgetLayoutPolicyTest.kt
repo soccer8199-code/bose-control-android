@@ -77,6 +77,8 @@ class WidgetLayoutPolicyTest {
     @Test
     fun presetLabelsRemainConciseForOneLineWidgetPills() {
         assertEquals("버스", WidgetLayoutPolicy.formatCompactPresetLabel(BuiltInPresets.ID_BUS, "버스"))
+        assertEquals("지하철", WidgetLayoutPolicy.formatCompactPresetLabel(BuiltInPresets.ID_SUBWAY, "지하철"))
+        assertEquals("도보", WidgetLayoutPolicy.formatCompactPresetLabel(BuiltInPresets.ID_WALK_SUBWAY, "산책·도보 이동"))
         assertEquals("카페", WidgetLayoutPolicy.formatCompactPresetLabel(BuiltInPresets.ID_CAFE, "카페·사무실 대화"))
         assertEquals("주변", WidgetLayoutPolicy.formatCompactPresetLabel(BuiltInPresets.ID_AWARE, "외부 투명 (Aware)"))
         assertEquals("비행기모", WidgetLayoutPolicy.formatCompactPresetLabel("custom_1", "비행기모드최대"))

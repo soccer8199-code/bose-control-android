@@ -49,6 +49,7 @@ data class EqPreset(
 
 object BuiltInPresets {
     const val ID_BUS = "preset_bus"
+    const val ID_SUBWAY = "preset_subway"
     const val ID_FOCUS = "preset_focus"
     const val ID_CINEMA = "preset_cinema"
     const val ID_WALK_SUBWAY = "preset_walk_subway"
@@ -61,15 +62,30 @@ object BuiltInPresets {
             name = "버스·차량",
             shortName = "버스",
             iconKey = "bus",
-            description = "울림·바람 소리 줄이기",
-            ancLevel = 6,
+            description = "저주파 울림·귀 압박 줄이기",
+            ancLevel = 4,
             modeHint = HeadphoneMode.CUSTOM,
             windBlock = true,
             activeSense = false,
             spatial = SpatialMode.OFF,
-            eq = EqSettings(bass = -2, mid = 0, treble = 1),
+            eq = EqSettings(bass = -4, mid = 1, treble = 1),
             isBuiltIn = true,
             tenBandPresetId = BuiltInTenBandPresets.ID_BUS_RUMBLE
+        ),
+        SituationPreset(
+            id = ID_SUBWAY,
+            name = "지하철",
+            shortName = "지하철",
+            iconKey = "subway",
+            description = "터널 소음·돌풍 줄이기",
+            ancLevel = 9,
+            modeHint = HeadphoneMode.CUSTOM,
+            windBlock = true,
+            activeSense = false,
+            spatial = SpatialMode.OFF,
+            eq = EqSettings(bass = -1, mid = 1, treble = -1),
+            isBuiltIn = true,
+            tenBandPresetId = BuiltInTenBandPresets.ID_SUBWAY
         ),
         SituationPreset(
             id = ID_FOCUS,
@@ -102,21 +118,6 @@ object BuiltInPresets {
             tenBandPresetId = BuiltInTenBandPresets.ID_CINEMA
         ),
         SituationPreset(
-            id = ID_WALK_SUBWAY,
-            name = "산책·이동",
-            shortName = "이동",
-            iconKey = "walk",
-            description = "바람 차단 · 머리 추적",
-            ancLevel = 9,
-            modeHint = HeadphoneMode.CUSTOM,
-            windBlock = true,
-            activeSense = false,
-            spatial = SpatialMode.MOTION,
-            eq = EqSettings(bass = 1, mid = 0, treble = 0),
-            isBuiltIn = true,
-            tenBandPresetId = BuiltInTenBandPresets.ID_PUNCH
-        ),
-        SituationPreset(
             id = ID_CAFE,
             name = "카페",
             shortName = "카페",
@@ -145,6 +146,21 @@ object BuiltInPresets {
             eq = EqSettings(bass = 0, mid = 0, treble = 0),
             isBuiltIn = true,
             tenBandPresetId = BuiltInTenBandPresets.ID_FLAT
+        ),
+        SituationPreset(
+            id = ID_WALK_SUBWAY,
+            name = "산책·도보",
+            shortName = "도보",
+            iconKey = "walk",
+            description = "바람 차단 · 머리 추적",
+            ancLevel = 9,
+            modeHint = HeadphoneMode.CUSTOM,
+            windBlock = true,
+            activeSense = false,
+            spatial = SpatialMode.MOTION,
+            eq = EqSettings(bass = 1, mid = 0, treble = 0),
+            isBuiltIn = true,
+            tenBandPresetId = BuiltInTenBandPresets.ID_PUNCH
         )
     )
 

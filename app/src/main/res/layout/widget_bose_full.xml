@@ -154,7 +154,7 @@
                 android:layout_height="18dp"
                 android:layout_marginBottom="2dp"
                 android:contentDescription="@null"
-                android:src="@drawable/ic_widget_focus"
+                android:src="@drawable/ic_widget_subway"
                 android:tint="@color/widget_chip_inactive_text" />
 
             <TextView
@@ -165,7 +165,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:singleLine="true"
-                android:text="집중"
+                android:text="지하철"
                 android:textColor="@color/widget_chip_inactive_text"
                 android:textSize="11.5sp" />
         </LinearLayout>
@@ -189,7 +189,7 @@
                 android:layout_height="18dp"
                 android:layout_marginBottom="2dp"
                 android:contentDescription="@null"
-                android:src="@drawable/ic_widget_cinema"
+                android:src="@drawable/ic_widget_focus"
                 android:tint="@color/widget_chip_inactive_text" />
 
             <TextView
@@ -200,7 +200,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:singleLine="true"
-                android:text="영화"
+                android:text="집중"
                 android:textColor="@color/widget_chip_inactive_text"
                 android:textSize="11.5sp" />
         </LinearLayout>
@@ -233,7 +233,7 @@
                 android:layout_height="18dp"
                 android:layout_marginBottom="2dp"
                 android:contentDescription="@null"
-                android:src="@drawable/ic_widget_walk"
+                android:src="@drawable/ic_widget_cinema"
                 android:tint="@color/widget_chip_inactive_text" />
 
             <TextView
@@ -244,7 +244,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:singleLine="true"
-                android:text="이동"
+                android:text="영화"
                 android:textColor="@color/widget_chip_inactive_text"
                 android:textSize="11.5sp" />
         </LinearLayout>

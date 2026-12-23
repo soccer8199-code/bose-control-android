@@ -40,7 +40,7 @@
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:singleLine="true"
-            android:text="집중"
+            android:text="지하철"
             android:textColor="@color/widget_chip_inactive_text"
             android:textSize="11.5sp" />
 
@@ -53,7 +53,7 @@
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:singleLine="true"
-            android:text="영화"
+            android:text="집중"
             android:textColor="@color/widget_chip_inactive_text"
             android:textSize="11.5sp" />
 

@@ -50,7 +50,7 @@
             android:paddingStart="4dp"
             android:paddingEnd="4dp"
             android:singleLine="true"
-            android:text="집중"
+            android:text="지하철"
             android:textColor="@color/widget_chip_inactive_text"
             android:textSize="11.5sp" />
 
@@ -68,7 +68,7 @@
             android:paddingStart="4dp"
             android:paddingEnd="4dp"
             android:singleLine="true"
-            android:text="영화"
+            android:text="집중"
             android:textColor="@color/widget_chip_inactive_text"
             android:textSize="11.5sp" />
 

@@ -2,8 +2,11 @@ package com.bosecontrol.data
 
 import android.content.SharedPreferences
 import com.bosecontrol.bmap.preset.BuiltInPresets
+import com.bosecontrol.bmap.preset.BuiltInTenBandPresets
 import com.bosecontrol.bmap.preset.PresetStoreCodec
 import com.bosecontrol.bmap.preset.SituationPreset
+import com.bosecontrol.bmap.preset.TenBandEqPreset
+import com.bosecontrol.bmap.preset.TenBandEqSettings
 import com.bosecontrol.bmap.protocol.EqSettings
 import com.bosecontrol.bmap.protocol.HeadphoneMode
 import com.bosecontrol.bmap.protocol.SpatialMode
@@ -99,12 +102,16 @@ class ThemeModePreferenceTest {
         prefs.migrateBuiltInCopyV061IfNeeded()
 
         val migrated = prefs.loadSituationPresets()
-        assertEquals(3, migrated.size)
+        assertEquals(4, migrated.size) // original 3 + newly inserted preset_subway
 
         // Untouched built-in name updated, while user's customized ancLevel=7 is preserved!
         val bus = migrated.first { it.id == BuiltInPresets.ID_BUS }
         assertEquals("버스·차량", bus.name)
         assertEquals(7, bus.ancLevel)
+
+        // New Subway preset auto-inserted right after Bus
+        assertEquals(BuiltInPresets.ID_SUBWAY, migrated[1].id)
+        assertEquals(9, migrated[1].ancLevel)
 
         // User-renamed built-in preset is NOT overwritten
         val focus = migrated.first { it.id == BuiltInPresets.ID_FOCUS }
@@ -114,6 +121,95 @@ class ThemeModePreferenceTest {
         // User-created custom preset is untouched
         val custom = migrated.first { it.id == "custom_flight" }
         assertEquals("비행기", custom.name)
+    }
+
+    @Test
+    fun v100MigrationUpgradesUntouchedBusAndAddsSubwayInBothSituationAndTenBandPresets() {
+        val backing = InMemorySharedPreferences()
+        backing.edit().putInt("copy_migration_version", 1).apply() // simulate existing v0.6.1 user
+        val prefs = AppPreferences(backing)
+
+        val v061Situation = listOf(
+            SituationPreset(
+                id = BuiltInPresets.ID_BUS,
+                name = "버스·차량",
+                shortName = "버스",
+                iconKey = "bus",
+                description = "울림·바람 소리 줄이기",
+                ancLevel = 6,
+                modeHint = HeadphoneMode.CUSTOM,
+                windBlock = true,
+                activeSense = false,
+                spatial = SpatialMode.OFF,
+                eq = EqSettings(-2, 0, 1),
+                isBuiltIn = true,
+                tenBandPresetId = BuiltInTenBandPresets.ID_BUS_RUMBLE
+            ),
+            SituationPreset(
+                id = BuiltInPresets.ID_WALK_SUBWAY,
+                name = "산책·이동",
+                shortName = "이동",
+                iconKey = "walk",
+                description = "바람 차단 · 머리 추적",
+                ancLevel = 9,
+                modeHint = HeadphoneMode.CUSTOM,
+                windBlock = true,
+                activeSense = false,
+                spatial = SpatialMode.MOTION,
+                eq = EqSettings(1, 0, 0),
+                isBuiltIn = true
+            ),
+            SituationPreset(
+                id = BuiltInPresets.ID_AWARE,
+                name = "주변 소리",
+                shortName = "주변",
+                iconKey = "aware",
+                description = "바깥 소리 또렷하게",
+                ancLevel = 0,
+                modeHint = HeadphoneMode.AWARE,
+                windBlock = false,
+                activeSense = true,
+                spatial = SpatialMode.OFF,
+                eq = EqSettings.FLAT,
+                isBuiltIn = true
+            )
+        )
+        prefs.saveSituationPresets(v061Situation)
+
+        val v061TenBand = listOf(
+            TenBandEqPreset(
+                id = BuiltInTenBandPresets.ID_BUS_RUMBLE,
+                name = "울림 줄이기",
+                subtitle = "차량·엔진 소리의 웅웅거림 감소",
+                settings = TenBandEqSettings.of(-5.5f, -4.5f, -2.5f, -0.5f, 0.0f, 0.5f, 1.5f, 1.0f, 0.0f, 0.5f),
+                isBuiltIn = true
+            )
+        )
+        prefs.saveTenBandPresets(v061TenBand)
+
+        prefs.migrateBuiltInCopyV061IfNeeded()
+
+        val sitAfter = prefs.loadSituationPresets()
+        assertEquals(4, sitAfter.size)
+        val bus = sitAfter[0]
+        assertEquals(4, bus.ancLevel)
+        assertEquals(EqSettings(-4, 1, 1), bus.eq)
+        assertEquals(BuiltInPresets.ID_SUBWAY, sitAfter[1].id)
+        val walk = sitAfter.first { it.id == BuiltInPresets.ID_WALK_SUBWAY }
+        assertEquals("산책·도보", walk.name)
+        assertEquals("도보", walk.shortName)
+
+        val eq10After = prefs.loadTenBandPresets()
+        assertEquals(2, eq10After.size)
+        assertEquals(
+            listOf(-7.0f, -5.5f, -3.5f, -1.0f, 0.5f, 1.0f, 1.5f, 1.0f, 0.5f, 0.5f),
+            eq10After[0].settings.gainsDb
+        )
+        assertEquals(BuiltInTenBandPresets.ID_SUBWAY, eq10After[1].id)
+        assertEquals(
+            listOf(-3.0f, -2.5f, -1.5f, 0.0f, 0.5f, 1.5f, 1.0f, -1.5f, -2.0f, -1.0f),
+            eq10After[1].settings.gainsDb
+        )
     }
 
     private class InMemorySharedPreferences : SharedPreferences {

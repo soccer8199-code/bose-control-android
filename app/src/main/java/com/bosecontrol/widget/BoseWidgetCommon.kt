@@ -276,7 +276,7 @@ object BoseWidgetUpdater {
         val activeText = ContextCompat.getColor(context, R.color.widget_chip_active_text)
         val inactiveText = ContextCompat.getColor(context, R.color.widget_chip_inactive_text)
 
-        val coreOrder = listOf("preset_bus", "preset_focus", "preset_cinema", "preset_aware")
+        val coreOrder = listOf("preset_bus", "preset_subway", "preset_focus", "preset_aware")
         val selectedFour = coreOrder.mapNotNull { id -> presets.firstOrNull { it.id == id } }
             .ifEmpty { presets.take(4) }
             .take(4)
@@ -402,6 +402,7 @@ object BoseWidgetUpdater {
 
     private fun presetIconRes(iconKey: String): Int = when (iconKey) {
         "bus" -> R.drawable.ic_widget_bus
+        "subway" -> R.drawable.ic_widget_subway
         "focus" -> R.drawable.ic_widget_focus
         "cinema" -> R.drawable.ic_widget_cinema
         "walk" -> R.drawable.ic_widget_walk
