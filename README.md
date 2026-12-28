@@ -56,3 +56,5 @@
 ```
 
 > 릴리즈 서명 키스토어(`~/.android/bose-control-signing.properties`, `~/.android/qctap-play-signing.properties`)와 AdMob 실 ID(`local.properties`)는 git 외부에서 로드하며 레포지토리에는 절대 커밋하지 않습니다.
+
+Python 3로 `python scripts/qa-precheck.py`를 실행하면 현재 Git 상태와 앱 버전, 위 세 테스트 태스크가 이미 생성한 Gradle XML 결과를 한 번에 확인할 수 있습니다. `--require-reports`는 누락, 손상, 실패, 실행된 테스트가 없는 보고서에 종료 코드 1을 반환합니다. Git 또는 버전 조회 오류는 종료 코드 2입니다. 보고서는 이전 빌드에서 남았을 수 있으므로 QA 판정에는 해당 변경에서 실행한 Gradle의 성공 여부도 확인하세요. 실기·승인·배포 검증은 별도로 수행합니다.
